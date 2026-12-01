@@ -4,13 +4,14 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='4.7';
+const VERSION='4.9';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
 const STAGES=['Astar','Antipas','Ara kat','Son kat','Rötuş'];
-const EXPECT={'Epoksi':['Astar','Son kat'],'Poliüretan':['Astar','Son kat'],'Astar + son kat':['Astar','Son kat'],'Antipas':['Antipas'],'Yaş boya':['Son kat']};
+const EXPECT={'Epoksi':['Astar','Son kat'],'Poliüretan':['Astar','Son kat'],'Astar + son kat':['Astar','Son kat'],'Antipas':['Astar'],'Yaş boya':['Son kat']};
 const SCOPES=[['tam','Tamamını'],['tek','Tek yüzünü'],['kismi','Bir kısmını']];
+const PICK_STAGES=['Astar','Ara kat','Son kat'],PICK_SCOPES=['tam','tek'];
 const scopeName=k=>({tam:'tamamı',tek:'tek yüz',kismi:'bir kısmı'})[k]||'';
 const genToken=()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('')}catch(e){return uid()+uid()}};
 const RAL={'1013':'#e3d9c6','1015':'#e6d2b5','1021':'#f6b600','1023':'#f0ca00','2004':'#e25303','2009':'#de5307','3000':'#a72920','3003':'#8d1d2c','3020':'#bb1e10','5002':'#00387b','5010':'#13447c','5012':'#0089b6','5015':'#007cb0','6005':'#114232','6011':'#587f40','6018':'#48a43f','6029':'#007243','7001':'#8c969d','7015':'#51565c','7016':'#383e42','7021':'#2e3234','7024':'#45494e','7032':'#b5b0a1','7035':'#c5c7c4','7040':'#9da3a6','7042':'#8f9695','8017':'#442f29','9001':'#e9e0d2','9002':'#d7d5cb','9005':'#0a0a0a','9006':'#a1a1a0','9007':'#878581','9010':'#f1ede1','9016':'#f1f0ea','9011':'#1c1c1c'};

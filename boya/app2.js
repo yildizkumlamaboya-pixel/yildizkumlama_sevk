@@ -76,8 +76,8 @@ function modalView(){
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
   <div class="meta" style="margin-bottom:4px"><span class="mut sm" style="align-self:center">Durum:</span>${stageTags(p)}</div>
   <h3>1. Hangi aşamayı yaptın?</h3>
-  <div class="chips" id="stagechips">${STAGES.map(x=>`<button data-act="setstage" data-v="${x}" class="${d.stage===x?'on':''}">${x}</button>`).join('')}</div>
-  <div class="chips">${SCOPES.map(([k,n])=>`<button data-act="setscope" data-v="${k}" class="${d.scope===k?'on':''}">${n} boyadım</button>`).join('')}</div>
+  <div class="chips" id="stagechips">${STAGES.filter(x=>PICK_STAGES.includes(x)||x===d.stage).map(x=>`<button data-act="setstage" data-v="${x}" class="${d.stage===x?'on':''}">${x}</button>`).join('')}</div>
+  <div class="chips">${SCOPES.filter(([k])=>PICK_SCOPES.includes(k)||k===d.scope).map(([k,n])=>`<button data-act="setscope" data-v="${k}" class="${d.scope===k?'on':''}">${n} boyadım</button>`).join('')}</div>
   <h3>2. Fotoğraf ${d.photos.length?`(${d.photos.length}/4)`:''}</h3>
   <div class="photos">${d.photos.map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((d.drive||{})[pid]||'')}" alt="Fotoğraf ${i+1}"><button data-act="rmphoto" data-i="${i}">Kaldır</button><button type="button" class="mkb" data-act="markph" data-l="photos" data-i="${i}">✎ İşaretle</button></div>`).join('')}
   ${d.photos.length<4?`<label class="add ${d.photos.length?'':'big'}" for="ph" tabindex="0">${ic('cam')}${d.photos.length?'Bir foto daha':'Fotoğraf çekmek için dokun'}</label>`:''}</div>
@@ -154,7 +154,7 @@ function suggestMats(type){return mats().filter(m=>rel(type,'Astar',m.id)>0||rel
 const projMats=p=>(p&&Array.isArray(p.mats)&&p.mats.length)?p.mats:null;
 function projThumb(p,sz){const r=(p.refs||[])[0];if(!r)return swatch(p.ral,sz);const z=sz?`width:${sz}px;height:${sz}px;`:'';const h=colorOf(p.ral);return `<div class="sw" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" style="${z}cursor:zoom-in"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı"><i class="chipc" style="background:${h||'#999'}"></i></div>`}
 function matTags(p){const l=projMats(p);return l?l.map(id=>matOf(id)).filter(Boolean).map(m=>`<span class="tag">${esc(m.name)}</span>`).join(''):''}
-function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüretan'?'pu':type==='Antipas'?'antipas':'sonkat';const map={'Astar':['astar','tiner','sert'],'Antipas':['antipas','tiner','sert'],'Ara kat':[paint,'tiner','sert'],'Son kat':[paint,'sert','tiner'],'Rötuş':[paint,'tiner','sert']};const l=map[stage]||[paint,'astar','sert','tiner'];const i=l.indexOf(k);return i<0?0:10-i}
+function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüretan'?'pu':type==='Antipas'?'antipas':'sonkat';const map={'Astar':['astar','tiner','sert'],'Antipas':['antipas','tiner','sert'],'Ara kat':[paint,'tiner','sert'],'Son kat':[paint,'sert','tiner'],'Rötuş':[paint,'tiner','sert']};const l=(type==='Antipas'&&stage==='Astar'?map['Antipas']:map[stage])||[paint,'astar','sert','tiner'];const i=l.indexOf(k);return i<0?0:10-i}
 
 function confirmView(){
  const c=confirmBox,p=projOf(c.pid);if(!p){confirmBox=null;return''}

@@ -177,7 +177,12 @@ app.addEventListener('change',async ev=>{
 });
 /* ---- telefonun geri tuşu ---- */
 let exiting=false;
-const armBack=()=>{try{history.pushState({bm:1},'',location.href)}catch(e){}};
+/* Chrome, kullanıcı dokunmadan eklenen geçmiş kaydını geri tuşunda atlayabiliyor; bu yüzden ilk dokunuşta da bir koruma kaydı eklenir */
+let hDepth=0,gestTop=false;
+function pushGuard(g){try{history.pushState({bm:1,d:hDepth+1},'',location.href);hDepth++;gestTop=!!g}catch(e){}}
+const armBack=()=>pushGuard(false);
+const onGesture=()=>{if(!gestTop&&!exiting)pushGuard(true)};
+addEventListener('pointerdown',onGesture,{capture:true,passive:true});addEventListener('keydown',onGesture,{capture:true,passive:true});
 function backStep(){
  if(Markup.isOpen()){Markup.back();return}
  const z=document.querySelector('.zoom');if(z){z.remove();return}
@@ -187,12 +192,12 @@ function backStep(){
  if(ses&&ses.role==='admin'&&tab!=='ozet'){tab=['stok','hesap','ayar','boyaci'].includes(tab)?'daha':'ozet';eProj=null;armed=null;render();scrollTo(0,0);return}
  exitAsk=true;render();
 }
-addEventListener('popstate',()=>{if(exiting)return;backStep();armBack()});
+addEventListener('popstate',e=>{if(exiting)return;hDepth=(e.state&&e.state.d)||0;gestTop=false;backStep();armBack()});
 function doExit(){
  exiting=true;exitAsk=false;render();
- history.go(-2);
+ history.go(-(hDepth+1));
  setTimeout(()=>{if(document.visibilityState==='visible'){exiting=false;armBack();try{window.close()}catch(e){}toast('Çıkmak için telefonun ana ekran tuşunu kullanın')}},700);
 }
-try{history.replaceState({bm:0},'',location.href)}catch(e){}armBack();
+try{history.replaceState({bm:0,d:0},'',location.href)}catch(e){}armBack();
 render();
 if(Sync.on())Sync.run();
