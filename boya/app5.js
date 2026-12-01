@@ -32,7 +32,7 @@ async function exportXlsx(){
   const r2=n=>Math.round((+n||0)*100)/100;
   const sheets={
    'Projeler':[['Kod','Tarih','Proje','Müşteri','RAL','Boya tipi','Malzemeler','Mikron (µm)','Boyacı','Boya maliyeti ₺','Durum','Finalleyen','Final tarihi','Not'],...rows('projects').sort((a,b)=>b.date.localeCompare(a.date)).map(p=>{const c=projCost(p.id);return[p.code||'',trDate(p.date),p.name,p.customer||'',p.ral,p.type,(projMats(p)||[]).map(id=>matOf(id)?.name).filter(Boolean).join(', '),+p.micron>0?+p.micron:'Yok',pn(p.painter),r2(c),p.status==='bitti'?'Finallendi':'Açık',p.finalBy?pn(p.finalBy):'',p.finalAt?trDate(ds(new Date(p.finalAt)))+' '+hm(p.finalAt):'',p.note||'']})],
-   'Kayıtlar':[['Tarih','Saat','Proje kodu','Proje','RAL','Boyacı','Aşama','Kapsam','Malzeme','Maliyet ₺','Foto sayısı','Not','Onay'],...rows('entries').sort((a,b)=>b.time-a.time).map(e=>{const p=projOf(e.projectId)||{};return[trDate(e.date),hm(e.time),p.code||'',p.name||'',p.ral||'',pn(e.painterId),e.stage||'',sc[e.scope]||'',it(e),r2(entryCost(e)),(e.photos||[]).length,e.note||'',e.status==='onay'?'Onaylı':'Bekliyor']})],
+   'Kayıtlar':[['Tarih','Saat','Proje kodu','Firma','Proje','RAL','Boyacı','Aşama','Kapsam','Malzeme','Maliyet ₺','Foto sayısı','Not','Onay'],...rows('entries').sort((a,b)=>b.time-a.time).map(e=>{const p=projOf(e.projectId)||{};return[trDate(e.date),hm(e.time),p.code||'',p.customer||'',p.name||'',p.ral||'',pn(e.painterId),e.stage||'',sc[e.scope]||'',it(e),r2(entryCost(e)),(e.photos||[]).length,e.note||'',e.status==='onay'?'Onaylı':'Bekliyor']})],
    'Boyacılar':[['Ad','Kayıt sayısı','Toplam boya ₺'],...rows('painters').map(p=>{const l=rows('entries').filter(e=>e.painterId===p.id);return[p.name,l.length,r2(l.reduce((s,e)=>s+entryCost(e),0))]})],
    'Malzemeler':[['Malzeme','Birim','Birim fiyat ₺','Eldeki stok','Kritik stok','Boyacı adımı'],...mats().map(m=>[m.name,m.unit,+m.price||0,r2(stockOf(m.id)),+m.min||'',+m.step||''])],
    'Alışlar':[['Tarih','Malzeme','Miktar','Birim fiyat ₺','Tutar ₺','Tedarikçi','Tür','Not'],...rows('purchases').sort((a,b)=>b.date.localeCompare(a.date)).map(b=>{const m=matOf(b.matId);return[trDate(b.date),m?.name||'',+b.qty||0,b.kind==='sayim'?'':+b.price||0,b.kind==='sayim'?'':r2((+b.qty||0)*(+b.price||0)),b.supplier||'',b.kind==='sayim'?'Sayım':'Alış',b.note||'']})]
@@ -64,6 +64,7 @@ app.addEventListener('click',async ev=>{
   case 'forceclose':closeModal(true);break;
   case 'unarm':armed=null;render();break;
   case 'inc':case 'dec':{const k=b.dataset.k,m=matOf(k),stp=+m?.step||0.5;let q=(+modal.d.items[k]||0)+(act==='inc'?stp:-stp);q=Math.max(0,Math.min(999,Math.round(q*100)/100));modal.d.items[k]=q;modal.dirty=true;$('#q-'+CSS.escape(k)).textContent=QF.format(q);$('#st-'+CSS.escape(k)).classList.toggle('has',q>0);break}
+  case 'markph':{const L=b.dataset.l,i=+b.dataset.i,d=modal&&modal.d;if(!d||!d[L]||!d[L][i])break;const m0=modal,old=d[L][i];Markup.open(old,(d.drive||{})[old]||'',np=>{if(modal!==m0)return;const a=d[L].slice();const j=a.indexOf(old);if(j<0)return;a[j]=np;d[L]=a;modal.dirty=true;render()});break}
   case 'rmphoto':modal.d.photos.splice(+b.dataset.i,1);modal.dirty=true;render();break;
   case 'setstage':modal.d.stage=b.dataset.v;modal.dirty=true;render();break;
   case 'setscope':modal.d.scope=b.dataset.v;modal.dirty=true;render();break;
@@ -128,7 +129,7 @@ app.addEventListener('submit',async ev=>{
   else{if(!loginPick){toast('Önce adını seç');return}const p=byId('painters',loginPick);if(p&&!p.deleted&&p.pin&&pin===String(p.pin)){ses={role:'painter',id:p.id};if($('#remember')?.checked)lsSet(MEKEY,p.id);render()}else toast('PIN yanlış')}
  }
  if(f.id==='pf'){
-  const old=modal.d;if(!v.name.trim()||!v.ral.trim())return;
+  const old=modal.d;if(!v.ral.trim()){toast('Renk kodu girin');return}
   const refs=(old.refs||[]).slice(),drive=Object.fromEntries(Object.entries(old.drive||{}).filter(([k])=>refs.includes(k)));
   const p={...old,id:old.id||uid(),code:old.code||nextCode(),date:v.date||today(),name:v.name.trim(),customer:v.customer.trim(),ral:normRal(v.ral),type:v.type,painter:v.painter,micron:v.micronSel==='yok'?0:v.micronSel==='diger'?Math.max(0,Math.round(num(v.micronVal))):+v.micronSel,note:v.note.trim(),status:v.status,mats:(old.mats||[]).filter(k=>matOf(k)),refs,drive};['matsTouched','micronSel','micronVal'].forEach(k=>delete p[k]);
   if(v.micronSel==='diger'&&!(p.micron>0)){toast('Mikron değerini girin');return}
@@ -178,6 +179,7 @@ app.addEventListener('change',async ev=>{
 let exiting=false;
 const armBack=()=>{try{history.pushState({bm:1},'',location.href)}catch(e){}};
 function backStep(){
+ if(Markup.isOpen()){Markup.back();return}
  const z=document.querySelector('.zoom');if(z){z.remove();return}
  if(exitAsk){exitAsk=false;render();return}
  if(confirmBox){confirmBox=null;render();return}

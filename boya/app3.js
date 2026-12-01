@@ -20,8 +20,8 @@ function ozetTab(){
  <div class="kpi tap" data-act="tab" data-v="kayit"><span class="mut sm">Onay bekleyen</span><b>${pc}</b></div></div>
  <button class="pri w100" data-act="newproj">+ Bugün için proje ekle</button>
  ${low.length?`<h3>Kritik stok</h3><div class="list">${low.map(m=>`<button class="li" data-act="tab" data-v="stok"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">Kalan ${QF.format(stockOf(m.id))} ${esc(m.unit)} · kritik ${QF.format(m.min)}</span></span><span class="tag red">Sipariş ver</span></button>`).join('')}</div>`:''}
- ${(()=>{const fin=rows('projects').filter(p=>p.finalAt&&ds(new Date(p.finalAt))===t);return fin.length?`<h3>Bugün finallenen işler (${fin.length})</h3><div class="list">${fin.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(p.name)}</b><br><span class="sm mut">${esc(p.finalBy==='admin'?'Yönetici':painterName(p.finalBy))} · ${hm(p.finalAt)} · ${tl(projCost(p.id))}</span></span></div>`).join('')}</div>`:''})()}
- ${waitP.length?`<h3>Bugün kaydı gelmeyen açık işler (${waitP.length})</h3><div class="list">${waitP.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(p.name)}</b><br><span class="sm mut">${esc(p.ral)} · ${esc(painterName(p.painter))}</span></span></div>`).join('')}</div>`:''}
+ ${(()=>{const fin=rows('projects').filter(p=>p.finalAt&&ds(new Date(p.finalAt))===t);return fin.length?`<h3>Bugün finallenen işler (${fin.length})</h3><div class="list">${fin.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.finalBy==='admin'?'Yönetici':painterName(p.finalBy))} · ${hm(p.finalAt)} · ${tl(projCost(p.id))}</span></span></div>`).join('')}</div>`:''})()}
+ ${waitP.length?`<h3>Bugün kaydı gelmeyen açık işler (${waitP.length})</h3><div class="list">${waitP.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.ral)} · ${esc(painterName(p.painter))}</span></span></div>`).join('')}</div>`:''}
  <h3>Bugün gelen kayıtlar (${en.length})</h3>${en.sort((a,b)=>b.time-a.time).map(e=>entryCard(e,'admin')).join('')||'<div class="empty">Bugün henüz kayıt gelmedi.</div>'}`;
 }
 
@@ -37,8 +37,8 @@ function projeTab(){
 }
 function projList(list){
  return list.map(p=>{const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),k=+p.price>0&&c>0?(p.price-c)/p.price*100:null;
-  return `<div class="card ${p.status==='bitti'?'done':''}">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(p.name)}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
-  <div class="meta"><span class="tag">${esc(p.code||'')}</span><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}<span class="tag">${esc(painterName(p.painter))}</span><span class="tag">${trDate(p.date)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}</div>
+  return `<div class="card ${p.status==='bitti'?'done':''}">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
+  <div class="meta"><span class="tag">${esc(p.code||'')}</span><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}<span class="tag">${esc(painterName(p.painter))}</span><span class="tag">${trDate(p.date)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}</div>
   ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
   <div class="meta">${stageTags(p)}</div>
   <div class="meta">${p.status==='bitti'?`<span class="tag ok">Finallendi${p.finalBy?' · '+esc(p.finalBy==='admin'?'yönetici':painterName(p.finalBy)):''}${p.finalAt?' · '+trDate(ds(new Date(p.finalAt))):''}</span>`:en.length?`<span class="tag y">${en.length} kayıt</span>`:'<span class="tag">Kayıt yok</span>'}</div>
@@ -51,7 +51,7 @@ function kayitTab(){
  en.sort((a,b)=>b.time-a.time);
  const pc=pendingCount();
  return `<div class="row between" style="margin-top:16px"><h2 style="margin:0">Gelen kayıtlar</h2>${!fp&&eFilter==='bekliyor'&&pc?`<button class="blk" data-act="approveall">Tümünü onayla (${pc})</button>`:''}</div>
- ${fp?`<div class="row" style="margin:10px 0"><span class="tag k">${esc(fp.code||'')} ${esc(fp.name)}</span><button class="gh" data-act="clearep">Filtreyi kaldır</button></div>`:`<div class="chips"><button data-act="ef" data-v="bekliyor" class="${eFilter==='bekliyor'?'on':''}">Onay bekleyen (${pc})</button><button data-act="ef" data-v="donem" class="${eFilter==='donem'?'on':''}">Döneme göre</button></div>${eFilter==='donem'?periodChips():''}`}
+ ${fp?`<div class="row" style="margin:10px 0"><span class="tag k">${esc(fp.code||'')} ${esc(pTitle(fp))}</span><button class="gh" data-act="clearep">Filtreyi kaldır</button></div>`:`<div class="chips"><button data-act="ef" data-v="bekliyor" class="${eFilter==='bekliyor'?'on':''}">Onay bekleyen (${pc})</button><button data-act="ef" data-v="donem" class="${eFilter==='donem'?'on':''}">Döneme göre</button></div>${eFilter==='donem'?periodChips():''}`}
  ${en.map(e=>entryCard(e,'admin')).join('')||`<div class="empty">${eFilter==='bekliyor'&&!fp?'Onay bekleyen kayıt yok.':'Bu dönemde kayıt yok.'}</div>`}`;
 }
 

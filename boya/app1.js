@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='4.5';
+const VERSION='4.6';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -69,6 +69,78 @@ function compress(file){return new Promise((res,rej)=>{
  const url=URL.createObjectURL(file);const img=new Image();
  img.onload=()=>{const max=2048,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.9))};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('okunamadı'))};img.src=url})}
+
+/* ================= fotoğraf işaretleme ================= */
+const Markup=(()=>{
+ const COLORS=[['#e5202e','Kırmızı'],['#ffd400','Sarı'],['#18b74a','Yeşil'],['#1f6bff','Mavi'],['#ffffff','Beyaz'],['#111111','Siyah']];
+ const TOOLS=[['pen','✎ Kalem'],['arrow','➜ Ok'],['circle','◯ Daire'],['text','A Yazı']];
+ const SIZES=[['2','İnce'],['4','Orta'],['8','Kalın']];
+ let el=null,cv,ctx,base,W,H,U,shapes=[],cur=null,tool='pen',color=COLORS[0][0],size='4',onSave=null,warned=false,raf=0,txtAt=null;
+ const isOpen=()=>!!el;
+ function close(){if(!el)return;el.remove();el=null;removeEventListener('resize',fit);document.body.style.overflow=''}
+ function back(){if(!el)return;if(txtAt){hideText();return}if(shapes.length&&!warned){warned=true;toast('Çizimler kaydedilmedi — çıkmak için tekrar geri bas');return}close()}
+ function fit(){if(!el)return;const st=el.querySelector('.mkst');const sw=st.clientWidth-8,sh=st.clientHeight-8;const k=Math.min(sw/W,sh/H);cv.style.width=Math.max(1,Math.floor(W*k))+'px';cv.style.height=Math.max(1,Math.floor(H*k))+'px'}
+ function drawShape(s){
+  ctx.save();ctx.strokeStyle=s.c;ctx.fillStyle=s.c;ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.w;
+  const dark=s.c==='#111111',halo=dark?'rgba(255,255,255,.75)':'rgba(0,0,0,.55)';
+  if(s.t==='pen'){if(s.p.length===1){ctx.beginPath();ctx.arc(s.p[0][0],s.p[0][1],s.w/2,0,7);ctx.fill()}else{ctx.beginPath();ctx.moveTo(s.p[0][0],s.p[0][1]);for(let i=1;i<s.p.length;i++)ctx.lineTo(s.p[i][0],s.p[i][1]);ctx.stroke()}}
+  else if(s.t==='arrow'){const[x1,y1]=s.a,[x2,y2]=s.b,ang=Math.atan2(y2-y1,x2-x1),hl=Math.max(s.w*4,U*14);
+   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-Math.cos(ang)*hl*.6,y2-Math.sin(ang)*hl*.6);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-hl*Math.cos(ang-.45),y2-hl*Math.sin(ang-.45));ctx.lineTo(x2-hl*Math.cos(ang+.45),y2-hl*Math.sin(ang+.45));ctx.closePath();ctx.fill()}
+  else if(s.t==='circle'){const cx=(s.a[0]+s.b[0])/2,cy=(s.a[1]+s.b[1])/2,rx=Math.abs(s.b[0]-s.a[0])/2,ry=Math.abs(s.b[1]-s.a[1])/2;ctx.beginPath();ctx.ellipse(cx,cy,Math.max(rx,1),Math.max(ry,1),0,0,7);ctx.stroke()}
+  else if(s.t==='text'){ctx.font=`800 ${s.f}px system-ui,sans-serif`;ctx.textBaseline='middle';ctx.lineWidth=Math.max(2,s.f/7);ctx.strokeStyle=halo;
+   s.txt.split('\n').forEach((ln,i)=>{const y=s.y+i*s.f*1.2;ctx.strokeText(ln,s.x,y);ctx.fillText(ln,s.x,y)})}
+  ctx.restore();
+ }
+ function redraw(){raf=0;ctx.drawImage(base,0,0,W,H);shapes.forEach(drawShape);if(cur)drawShape(cur);paintBar()}
+ const later=()=>{if(!raf)raf=requestAnimationFrame(redraw)};
+ function pt(e){const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width)),Math.max(0,Math.min(H,(e.clientY-r.top)*H/r.height))]}
+ function down(e){if(txtAt)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=pt(e);const w=+size*U;
+  if(tool==='text'){showText(p);return}
+  cur=tool==='pen'?{t:'pen',c:color,w,p:[p]}:{t:tool,c:color,w,a:p,b:p};later()}
+ function move(e){if(!cur)return;e.preventDefault();const p=pt(e);
+  if(cur.t==='pen'){const l=cur.p[cur.p.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])<U*.8)return;cur.p.push(p);
+   ctx.save();ctx.strokeStyle=cur.c;ctx.lineWidth=cur.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();ctx.restore()}
+  else{cur.b=p;later()}}
+ function up(){if(!cur)return;const s=cur;cur=null;
+  const big=s.t==='pen'||Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1])>U*6;if(big){shapes.push(s);warned=false}later()}
+ function showText(p){txtAt=p;const b=el.querySelector('.mktx');b.hidden=false;const i=b.querySelector('input');i.value='';setTimeout(()=>i.focus(),30)}
+ function hideText(){txtAt=null;const b=el.querySelector('.mktx');b.hidden=true;b.querySelector('input').blur()}
+ function addText(){const v=el.querySelector('.mktx input').value.trim();if(v&&txtAt){const f=Math.round(U*(+size<3?11:+size<6?16:24));shapes.push({t:'text',c:color,f,x:Math.min(txtAt[0],W-f),y:txtAt[1],txt:v});warned=false}hideText();later()}
+ function paintBar(){if(!el)return;
+  el.querySelectorAll('[data-mt]').forEach(b=>b.classList.toggle('on',b.dataset.mt===tool));
+  el.querySelectorAll('[data-mc]').forEach(b=>b.classList.toggle('on',b.dataset.mc===color));
+  el.querySelectorAll('[data-ms]').forEach(b=>b.classList.toggle('on',b.dataset.ms===size));
+  el.querySelector('[data-mx=undo]').disabled=!shapes.length;el.querySelector('[data-mx=clear]').disabled=!shapes.length;el.querySelector('[data-mx=save]').disabled=!shapes.length}
+ async function save(){if(!shapes.length){close();return}const btn=el.querySelector('[data-mx=save]');btn.disabled=true;btn.textContent='Kaydediliyor…';
+  cur=null;redraw();let data;try{data=cv.toDataURL('image/jpeg',0.9)}catch(e){toast('Kaydedilemedi');btn.textContent='Kaydet';btn.disabled=false;return}
+  const pid=uid();await Photos.put(pid,data);const cb=onSave;close();cb&&cb(pid);toast('İşaretli fotoğraf kaydedildi')}
+ async function open(pid,g,cb){
+  let src=await Photos.get(pid);if(!src&&g&&Sync.on())src=await Sync.fetchPhoto(pid,g);
+  if(!src){toast('Fotoğraf yüklenemedi');return}
+  const img=new Image();img.onload=()=>start(img,cb);img.onerror=()=>toast('Fotoğraf açılamadı');img.src=src}
+ function start(img,cb){
+  close();base=img;W=img.naturalWidth;H=img.naturalHeight;U=Math.max(W,H)/400;shapes=[];cur=null;warned=false;txtAt=null;onSave=cb;
+  el=document.createElement('div');el.className='mk';el.setAttribute('role','dialog');el.setAttribute('aria-label','Fotoğrafı işaretle');
+  el.innerHTML=`<div class="mkbar"><button data-mx="cancel">Vazgeç</button><b>Fotoğrafı işaretle</b><button class="pri" data-mx="save">Kaydet</button></div>
+  <div class="mkst"><canvas></canvas></div>
+  <div class="mktx" hidden><input maxlength="60" placeholder="Yazıyı gir (ör. burası tekrar boyanacak)" enterkeyhint="done"><button class="pri" data-mx="txtok">Ekle</button><button data-mx="txtno">İptal</button></div>
+  <div class="mktools"><div class="mkrow">${TOOLS.map(([k,n])=>`<button data-mt="${k}">${n}</button>`).join('')}</div>
+  <div class="mkrow mkcols">${COLORS.map(([c,n])=>`<button class="mkc" data-mc="${c}" aria-label="${n}" style="background:${c}"></button>`).join('')}</div>
+  <div class="mkrow">${SIZES.map(([s,n])=>`<button data-ms="${s}">${n}</button>`).join('')}<span class="mksp"></span><button data-mx="undo">↶ Geri al</button><button data-mx="clear">Temizle</button></div></div>`;
+  document.body.appendChild(el);document.body.style.overflow='hidden';
+  cv=el.querySelector('canvas');cv.width=W;cv.height=H;ctx=cv.getContext('2d');
+  cv.addEventListener('pointerdown',down);cv.addEventListener('pointermove',move);cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+   if(b.dataset.mt){tool=b.dataset.mt;paintBar();if(tool==='text')toast('Yazı koymak istediğin yere dokun')}
+   else if(b.dataset.mc){color=b.dataset.mc;paintBar()}
+   else if(b.dataset.ms){size=b.dataset.ms;paintBar()}
+   else switch(b.dataset.mx){case 'undo':shapes.pop();later();break;case 'clear':shapes=[];later();break;case 'save':save();break;case 'cancel':back();break;case 'txtok':addText();break;case 'txtno':hideText();break}});
+  el.querySelector('.mktx input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addText()}});
+  addEventListener('resize',fit);fit();redraw();
+ }
+ return{open,back,isOpen,close};
+})();
 
 /* ================= veri ================= */
 function seedMaterials(){return[
@@ -187,6 +259,8 @@ const Sync=(()=>{
 /* ================= hesaplar ================= */
 const mats=()=>rows('materials').sort((a,b)=>(a.order??99)-(b.order??99));
 const matOf=id=>byId('materials',id);
+const pTitle=p=>(p&&(p.customer||p.name||((p.code?p.code+' · ':'')+(p.ral||''))))||'Proje';
+const pSub=p=>p&&p.customer&&p.name?p.name:'';
 const painterName=id=>id==='all'?'Tüm boyacılar':(byId('painters',id)?.name||'Silinmiş boyacı');
 const projOf=id=>byId('projects',id);
 const priceIn=(e,k)=>e.prices&&e.prices[k]!=null?+e.prices[k]:(+matOf(k)?.price||0);

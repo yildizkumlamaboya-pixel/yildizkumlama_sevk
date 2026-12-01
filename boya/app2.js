@@ -41,8 +41,8 @@ function painterView(){
  return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><h2>İşlerin · ${trDate(t)}</h2>
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
   return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div>
-  <div class="ttl">${esc(p.name)}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
+  <div class="ttl">${esc(pTitle(p))}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
   <div class="meta">${stageTags(p)}</div>
@@ -56,7 +56,7 @@ function entryCard(e,mode){
  const p=projOf(e.projectId)||{};const ph=(e.photos||[])[0];
  const canEdit=mode==='admin'||(e.status!=='onay'&&e.date===today());
  return `<div class="card">${ph?`<div class="sw" data-act="zoom" data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" style="cursor:zoom-in"><img data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" alt="Fotoğraf"></div>`:swatch(p.ral)}
- <div><div class="row between"><div class="ttl">${esc(p.name||'Silinmiş proje')}</div>${mode==='admin'?`<span class="cost">${tl(entryCost(e))}</span>`:''}</div>
+ <div><div class="row between"><div class="ttl">${esc(p.id?pTitle(p):'Silinmiş proje')}</div>${mode==='admin'?`<span class="cost">${tl(entryCost(e))}</span>`:''}</div>
  <div class="meta"><span class="tag k">${esc(p.ral||'')}</span>${mode==='admin'?`<span class="tag">${esc(painterName(e.painterId))}</span>`:''}<span class="tag">${trDate(e.date)} ${hm(e.time)}</span>${(e.photos||[]).length>1?`<span class="tag">${e.photos.length} foto</span>`:''}${e.status==='onay'?'<span class="tag ok">Onaylı</span>':'<span class="tag y">Onay bekliyor</span>'}</div>
  ${e.stage?`<div class="meta"><span class="tag y">${esc(e.stage)}${e.scope?' · '+scopeName(e.scope):''}</span></div>`:''}
  <div style="margin-top:6px">${esc(itemsText(e.items))}</div>${e.note?`<div class="sm mut">Not: ${esc(e.note)}</div>`:''}
@@ -69,8 +69,8 @@ function modalView(){
  if(m.kind==='entry'){
   const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
   const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
-  title=p.name;
-  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${p.customer?' · '+esc(p.customer):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
+  title=pTitle(p);
+  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${pSub(p)?' · '+esc(pSub(p)):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
   ${(p.refs||[]).length?`<div class="refs">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
@@ -79,7 +79,7 @@ function modalView(){
   <div class="chips" id="stagechips">${STAGES.map(x=>`<button data-act="setstage" data-v="${x}" class="${d.stage===x?'on':''}">${x}</button>`).join('')}</div>
   <div class="chips">${SCOPES.map(([k,n])=>`<button data-act="setscope" data-v="${k}" class="${d.scope===k?'on':''}">${n} boyadım</button>`).join('')}</div>
   <h3>2. Fotoğraf ${d.photos.length?`(${d.photos.length}/4)`:''}</h3>
-  <div class="photos">${d.photos.map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((d.drive||{})[pid]||'')}" alt="Fotoğraf ${i+1}"><button data-act="rmphoto" data-i="${i}">Kaldır</button></div>`).join('')}
+  <div class="photos">${d.photos.map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((d.drive||{})[pid]||'')}" alt="Fotoğraf ${i+1}"><button data-act="rmphoto" data-i="${i}">Kaldır</button><button type="button" class="mkb" data-act="markph" data-l="photos" data-i="${i}">✎ İşaretle</button></div>`).join('')}
   ${d.photos.length<4?`<label class="add ${d.photos.length?'':'big'}" for="ph" tabindex="0">${ic('cam')}${d.photos.length?'Bir foto daha':'Fotoğraf çekmek için dokun'}</label>`:''}</div>
   <input id="ph" type="file" accept="image/*" capture="environment" hidden>
   <h3>3. Kullanılan malzeme</h3>${allow?'<p class="mut sm" style="margin:-4px 0 0">Yöneticinin bu iş için seçtiği malzemeler</p>':''}
@@ -95,8 +95,8 @@ function modalView(){
   body=`<form id="pf"><div class="grid2">
   <label class="f">Tarih<input type="date" name="date" value="${esc(p.date)}" required></label>
   <label class="f">Boyacı<select name="painter"><option value="all">Tüm boyacılar</option>${rows('painters').map(x=>`<option value="${esc(x.id)}" ${p.painter===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
-  <label class="f">Proje / iş adı *<input name="name" required value="${esc(p.name)}" placeholder="ör. Çelik kiriş — 12 adet"></label>
-  <div class="grid2"><label class="f">Müşteri<input name="customer" list="custs" value="${esc(p.customer)}"></label>
+  <label class="f">Proje / iş adı <span class="mut sm">(isteğe bağlı)</span><input name="name" value="${esc(p.name)}" placeholder="ör. Çelik kiriş — 12 adet"></label>
+  <div class="grid2"><label class="f">Firma / müşteri <span class="mut sm">(isteğe bağlı)</span><input name="customer" list="custs" value="${esc(p.customer)}"></label>
   <label class="f">Renk kodu *<input name="ral" required list="rals" value="${esc(p.ral)}" placeholder="RAL 7016"></label>
   <label class="f">Boya tipi<select name="type">${TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
   <label class="f">Boya kalınlığı (mikron)<select name="micronSel"><option value="yok" ${p.micronSel==='yok'?'selected':''}>Mikron yok</option>${MICRONS.map(x=>`<option value="${x}" ${String(p.micronSel)===String(x)?'selected':''}>${x} µm</option>`).join('')}<option value="diger" ${p.micronSel==='diger'?'selected':''}>Diğer…</option></select></label>
@@ -107,7 +107,7 @@ function modalView(){
   <div class="chips">${mats().map(x=>`<button type="button" data-act="pmat" data-k="${esc(x.id)}" class="${(p.mats||[]).includes(x.id)?'on':''}">${(p.mats||[]).includes(x.id)?'✓ ':''}${esc(x.name)}</button>`).join('')}</div>
   ${(p.mats||[]).length?'':'<p class="xs" style="color:var(--red);margin:0">Hiçbiri seçilmezse boyacı tüm malzemeleri görür.</p>'}
   <h3>Boyanacak parçanın fotoğrafı ${(p.refs||[]).length?`(${p.refs.length}/4)`:''}</h3>
-  <div class="photos">${(p.refs||[]).map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((p.drive||{})[pid]||'')}" alt="Parça fotoğrafı ${i+1}"><button type="button" data-act="rmref" data-i="${i}">Kaldır</button></div>`).join('')}
+  <div class="photos">${(p.refs||[]).map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((p.drive||{})[pid]||'')}" alt="Parça fotoğrafı ${i+1}"><button type="button" data-act="rmref" data-i="${i}">Kaldır</button><button type="button" class="mkb" data-act="markph" data-l="refs" data-i="${i}">✎ İşaretle</button></div>`).join('')}
   ${(p.refs||[]).length<4?`<label class="add ${(p.refs||[]).length?'':'big'}" for="pph" tabindex="0" style="${(p.refs||[]).length?'':'min-height:150px'}">${ic('cam')}${(p.refs||[]).length?'Bir foto daha':'Parça fotoğrafı ekle (çek veya galeriden seç)'}</label>`:''}</div>
   <input id="pph" type="file" accept="image/*" hidden multiple>
   <datalist id="custs">${custs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
@@ -160,7 +160,7 @@ function confirmView(){
  const c=confirmBox,p=projOf(c.pid);if(!p){confirmBox=null;return''}
  const miss=missingStages(p,c.fromEntry?modal?.d:null);
  return `<div class="cover" role="alertdialog" aria-label="Boyası finallendi onayı"><div class="cbox">${swatch(p.ral,56)}
- <h2 style="margin:12px 0 6px">${esc(p.name)} — boyası bitti, emin misin?</h2>
+ <h2 style="margin:12px 0 6px">${esc(pTitle(p))} — boyası bitti, emin misin?</h2>
  <p>Onaylarsan proje <b>bütün boyacıların listesinden kalkar</b>, bir daha kayıt girilemez. Yönetici gerekirse tekrar açabilir.</p>
  ${miss.length?`<div class="note" style="border-color:var(--red)"><b style="color:var(--red)">Dikkat:</b> ${miss.map(esc).join(', ')} aşaması tamamlanmış görünmüyor.</div>`:''}
  <button class="pri w100" data-act="confirmyes">Evet, boyası finallendi</button>

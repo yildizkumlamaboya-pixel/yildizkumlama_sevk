@@ -28,7 +28,7 @@ function maliyetTab(){
  ${d.byC.length?`<h3>Müşteriye göre</h3>${bars(d.byC,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  <h3>Proje bazında</h3>
  ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk / tip</th><th>Malzeme (dönem)</th><th class="n">Mikron</th><th class="n">Dönem maliyeti</th><th class="n">Toplam maliyet</th></tr></thead><tbody>
- ${d.prow.map(r=>`<tr><td><b>${esc(r.p.name)}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(r.p.customer||'')}</span></td><td>${esc(r.p.ral)}<br><span class="mut">${esc(r.p.type)}</span></td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
+ ${d.prow.map(r=>`<tr><td><b>${esc(pTitle(r.p))}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(pSub(r.p))}</span></td><td>${esc(r.p.ral)}<br><span class="mut">${esc(r.p.type)}</span></td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
  </tbody></table><p class="mut xs">Toplam maliyet projenin tüm kayıtlarıyla hesaplanır; işçilik, kumlama ve genel gider dahil değildir.</p>`:'<div class="empty">Bu dönemde kayıt yok.</div>'}
  <div class="row" style="margin-top:14px"><button class="gh" data-act="csv">Tabloyu kopyala (Excel'e yapıştır)</button></div><div id="csvbox"></div>`;
 }
@@ -75,7 +75,7 @@ function hesapTab(){
  <div class="kpi"><span class="mut sm">Ortalama ₺/m²</span><b>${avg===null?'—':tl2(avg)}</b></div>
  <div class="kpi"><span class="mut sm">Aralık ₺/m²</span><b>${per.length?tl2(Math.min(...per))+' – '+tl2(Math.max(...per)):'—'}</b></div></div>
  <p class="sm">${basis.length?`Dayanak: <b>${basis.length}</b> biten ${esc(calc.type)} işi${sameRal.length>=2?` (${esc(r)} renginde)`:r&&sameRal.length<2?' — bu renkte yeterli iş yok, tüm renkler alındı':''}.`:`Henüz alanı (m²) girilmiş, bitmiş ${esc(calc.type)} işi yok. Projelere m² girip “Bitti” yaptıkça hesap oluşur.`}</p>
- ${basis.length?`<div class="list">${basis.slice(0,8).map(x=>`<div class="li"><span class="g"><b>${esc(x.p.name)}</b><br><span class="sm mut">${esc(x.p.ral)} · ${QF.format(x.p.area)} m² · ${trDate(x.p.date)}</span></span><span class="cost">${tl2(x.c/x.p.area)}/m²</span></div>`).join('')}</div>`:''}
+ ${basis.length?`<div class="list">${basis.slice(0,8).map(x=>`<div class="li"><span class="g"><b>${esc(pTitle(x.p))}</b><br><span class="sm mut">${esc(x.p.ral)} · ${QF.format(x.p.area)} m² · ${trDate(x.p.date)}</span></span><span class="cost">${tl2(x.c/x.p.area)}/m²</span></div>`).join('')}</div>`:''}
  <p class="mut xs">Sadece boya malzemesidir; işçilik, kumlama ve genel gider ekleyerek teklif verin.</p>`;
 }
 
