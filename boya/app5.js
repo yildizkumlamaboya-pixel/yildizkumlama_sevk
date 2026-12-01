@@ -31,7 +31,7 @@ async function exportXlsx(){
   const it=e=>Object.keys(e.items||{}).filter(k=>+e.items[k]>0).map(k=>{const m=matOf(k);return QF.format(e.items[k])+' '+(m?.unit||'')+' '+(m?.name||k)}).join(', ');
   const r2=n=>Math.round((+n||0)*100)/100;
   const sheets={
-   'Projeler':[['Kod','Tarih','Proje','Müşteri','RAL','Boya tipi','Boyacı','m²','Adet','kg','Satış ₺','Boya maliyeti ₺','₺/m²','Durum','Finalleyen','Final tarihi','Not'],...rows('projects').sort((a,b)=>b.date.localeCompare(a.date)).map(p=>{const c=projCost(p.id);return[p.code||'',trDate(p.date),p.name,p.customer||'',p.ral,p.type,pn(p.painter),+p.area||'',+p.qty||'',+p.kg||'',+p.price||'',r2(c),+p.area>0&&c?r2(c/p.area):'',p.status==='bitti'?'Finallendi':'Açık',p.finalBy?pn(p.finalBy):'',p.finalAt?trDate(ds(new Date(p.finalAt)))+' '+hm(p.finalAt):'',p.note||'']})],
+   'Projeler':[['Kod','Tarih','Proje','Müşteri','RAL','Boya tipi','Malzemeler','Boyacı','m²','Adet','kg','Satış ₺','Boya maliyeti ₺','₺/m²','Durum','Finalleyen','Final tarihi','Not'],...rows('projects').sort((a,b)=>b.date.localeCompare(a.date)).map(p=>{const c=projCost(p.id);return[p.code||'',trDate(p.date),p.name,p.customer||'',p.ral,p.type,(projMats(p)||[]).map(id=>matOf(id)?.name).filter(Boolean).join(', '),pn(p.painter),+p.area||'',+p.qty||'',+p.kg||'',+p.price||'',r2(c),+p.area>0&&c?r2(c/p.area):'',p.status==='bitti'?'Finallendi':'Açık',p.finalBy?pn(p.finalBy):'',p.finalAt?trDate(ds(new Date(p.finalAt)))+' '+hm(p.finalAt):'',p.note||'']})],
    'Kayıtlar':[['Tarih','Saat','Proje kodu','Proje','RAL','Boyacı','Aşama','Kapsam','Malzeme','Maliyet ₺','Foto sayısı','Not','Onay'],...rows('entries').sort((a,b)=>b.time-a.time).map(e=>{const p=projOf(e.projectId)||{};return[trDate(e.date),hm(e.time),p.code||'',p.name||'',p.ral||'',pn(e.painterId),e.stage||'',sc[e.scope]||'',it(e),r2(entryCost(e)),(e.photos||[]).length,e.note||'',e.status==='onay'?'Onaylı':'Bekliyor']})],
    'Boyacılar':[['Ad','Kayıt sayısı','Toplam boya ₺'],...rows('painters').map(p=>{const l=rows('entries').filter(e=>e.painterId===p.id);return[p.name,l.length,r2(l.reduce((s,e)=>s+entryCost(e),0))]})],
    'Malzemeler':[['Malzeme','Birim','Birim fiyat ₺','Eldeki stok','Kritik stok','Boyacı adımı'],...mats().map(m=>[m.name,m.unit,+m.price||0,r2(stockOf(m.id)),+m.min||'',+m.step||''])],
@@ -44,7 +44,7 @@ async function exportXlsx(){
 }
 function closeModal(force){if(modal&&modal.dirty&&!force){armed='close';render();return}modal=null;armed=null;render()}
 app.addEventListener('click',async ev=>{
- const b=ev.target.closest('[data-act]');if(!b)return;
+ const b=ev.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='zoom')ev.stopPropagation();
  const act=b.dataset.act,id=b.dataset.id;touchAdmin();
  const keepArm=['delmat','newtoken','delp','dele','delpa','delbuy','clearsample','loadsample','close','unarm','forceclose'];
  if(!keepArm.includes(act)&&armed!=='close')armed=null;
@@ -82,8 +82,10 @@ app.addEventListener('click',async ev=>{
   case 'approve':{const e=byId('entries',id);if(e){e.status='onay';put('entries',e);render();toast('Onaylandı')}break}
   case 'approveall':{rows('entries').filter(e=>e.status!=='onay').forEach(e=>{e.status='onay';put('entries',e)});render();toast('Tümü onaylandı');break}
   case 'dele':if(armed==='e'+id){del('entries',id);armed=null;toast('Kayıt silindi')}else armed='e'+id;render();break;
-  case 'newproj':modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'Epoksi',painter:'all',area:0,qty:0,kg:0,price:0,note:'',status:'acik'},dirty:false};render();break;
-  case 'editproj':{const p=projOf(id);if(p){modal={kind:'project',d:{...p},dirty:false};render()}break}
+  case 'newproj':modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'Epoksi',painter:'all',area:0,qty:0,kg:0,price:0,note:'',status:'acik',mats:suggestMats('Epoksi'),refs:[],drive:{}},dirty:false};render();break;
+  case 'pmat':{const d=modal.d,k=b.dataset.k;d.mats=(d.mats||[]).slice();const i=d.mats.indexOf(k);if(i<0)d.mats.push(k);else d.mats.splice(i,1);d.matsTouched=true;modal.dirty=true;render();break}
+  case 'rmref':{const d=modal.d;d.refs=(d.refs||[]).slice();d.refs.splice(+b.dataset.i,1);modal.dirty=true;render();break}
+  case 'editproj':{const p=projOf(id);if(p){modal={kind:'project',d:{...p,mats:(p.mats||[]).slice(),refs:(p.refs||[]).slice(),drive:{...(p.drive||{})},matsTouched:true},dirty:false};render()}break}
   case 'submitpf':$('#pf').requestSubmit();break;
   case 'submitbuy':$('#buyf').requestSubmit();break;
   case 'submitmat':$('#matf').requestSubmit();break;
@@ -125,7 +127,8 @@ app.addEventListener('submit',async ev=>{
  }
  if(f.id==='pf'){
   const old=modal.d;if(!v.name.trim()||!v.ral.trim())return;
-  const p={...old,id:old.id||uid(),code:old.code||nextCode(),date:v.date||today(),name:v.name.trim(),customer:v.customer.trim(),ral:normRal(v.ral),type:v.type,painter:v.painter,area:num(v.area),qty:num(v.qty),kg:num(v.kg),price:num(v.price),note:v.note.trim(),status:v.status};
+  const refs=(old.refs||[]).slice(),drive=Object.fromEntries(Object.entries(old.drive||{}).filter(([k])=>refs.includes(k)));
+  const p={...old,id:old.id||uid(),code:old.code||nextCode(),date:v.date||today(),name:v.name.trim(),customer:v.customer.trim(),ral:normRal(v.ral),type:v.type,painter:v.painter,area:num(v.area),qty:num(v.qty),kg:num(v.kg),price:num(v.price),note:v.note.trim(),status:v.status,mats:(old.mats||[]).filter(k=>matOf(k)),refs,drive};delete p.matsTouched;
   put('projects',p);modal=null;render();toast(old.id?'Proje güncellendi':'Proje eklendi: '+p.code);
  }
  if(f.id==='buyf'){
@@ -153,12 +156,13 @@ app.addEventListener('submit',async ev=>{
 });
 app.addEventListener('input',ev=>{
  const t=ev.target;
- if(modal&&t.closest('.modal')){modal.dirty=true;if(t.dataset.f&&modal.kind==='entry')modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value}
+ if(modal&&t.closest('.modal')){modal.dirty=true;if(t.dataset.f&&modal.kind==='entry')modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;if(modal.kind==='project'&&t.name&&t.closest('#pf')){modal.d[t.name]=t.value;if(t.name==='type'&&!modal.d.matsTouched){modal.d.mats=suggestMats(t.value);render()}}}
  if(t.id==='psearch'){pSearch=t.value;const q=pSearch.toLocaleLowerCase('tr');let list=rows('projects').filter(p=>pFilter==='tumu'||(pFilter==='bitti'?p.status==='bitti':p.status!=='bitti'));if(q)list=list.filter(p=>[p.name,p.customer,p.ral,p.code,p.type].join(' ').toLocaleLowerCase('tr').includes(q));list.sort((a,b)=>b.date.localeCompare(a.date));$('#plist').innerHTML=projList(list)}
  if(t.id==='carea'||t.id==='cral'){calc[t.id==='carea'?'area':'ral']=t.value;clearTimeout(window.__ct);window.__ct=setTimeout(()=>{render();const el=document.getElementById(t.id);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}},500)}
 });
 app.addEventListener('change',async ev=>{
  const t=ev.target;
+ if(t.id==='pph'){const d=modal.d;d.refs=(d.refs||[]).slice();const files=[...(t.files||[])].slice(0,4-d.refs.length);for(const f of files){try{const data=await compress(f);const pid=uid();await Photos.put(pid,data);d.refs.push(pid);modal.dirty=true}catch(e){toast('Fotoğraf okunamadı')}}render();return}
  if(t.id==='ph'){const files=[...(t.files||[])].slice(0,4-modal.d.photos.length);for(const f of files){try{const data=await compress(f);const pid=uid();await Photos.put(pid,data);modal.d.photos.push(pid);modal.dirty=true}catch(e){toast('Fotoğraf okunamadı')}}render();return}
  if(t.dataset.f&&modal?.kind==='entry'){modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;modal.dirty=true;return}
  if(t.id==='cfrom'){cFrom=t.value;render();return}

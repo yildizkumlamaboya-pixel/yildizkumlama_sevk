@@ -31,10 +31,11 @@ function painterView(){
  const mineToday=rows('entries').filter(e=>e.painterId===me&&e.date===t).sort((a,b)=>b.time-a.time);
  return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><h2>İşlerin · ${trDate(t)}</h2>
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
-  return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${swatch(p.ral)}<div>
+  return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div>
   <div class="ttl">${esc(p.name)}</div>
   <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
+  ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
   <div class="meta">${stageTags(p)}</div>
   <div class="meta">${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kaydın var · ${hm(Math.max(...mine.map(e=>e.time)))}</span>`:'<span class="tag y">Dokun → kaydet</span>'}</div>
   <div class="acts"><button class="gh" data-act="finalproj" data-id="${esc(p.id)}">Boyası finallendi</button></div></div></div>`}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
@@ -58,10 +59,11 @@ function modalView(){
  const m=modal;let title='',body='',foot='';
  if(m.kind==='entry'){
   const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
-  const order=mats().slice().sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
+  const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
   title=p.name;
   body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${p.customer?' · '+esc(p.customer):''}</span><b>${esc(p.ral)}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
+  ${(p.refs||[]).length?`<div class="refs">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
   <div class="meta" style="margin-bottom:4px"><span class="mut sm" style="align-self:center">Durum:</span>${stageTags(p)}</div>
   <h3>1. Hangi aşamayı yaptın?</h3>
@@ -71,7 +73,7 @@ function modalView(){
   <div class="photos">${d.photos.map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((d.drive||{})[pid]||'')}" alt="Fotoğraf ${i+1}"><button data-act="rmphoto" data-i="${i}">Kaldır</button></div>`).join('')}
   ${d.photos.length<4?`<label class="add ${d.photos.length?'':'big'}" for="ph" tabindex="0">${ic('cam')}${d.photos.length?'Bir foto daha':'Fotoğraf çekmek için dokun'}</label>`:''}</div>
   <input id="ph" type="file" accept="image/*" capture="environment" hidden>
-  <h3>3. Kullanılan malzeme</h3>
+  <h3>3. Kullanılan malzeme</h3>${allow?'<p class="mut sm" style="margin:-4px 0 0">Yöneticinin bu iş için seçtiği malzemeler</p>':''}
   ${order.map(x=>{const q=+d.items[x.id]||0;return `<div class="step ${q?'has':''}" id="st-${esc(x.id)}"><div><b>${esc(x.name)}</b><small>${esc(x.unit)} · adım ${QF.format(x.step||0.5)}</small></div>
    <button data-act="dec" data-k="${esc(x.id)}" aria-label="${esc(x.name)} azalt">−</button><div class="q" id="q-${esc(x.id)}">${QF.format(q)}</div><button data-act="inc" data-k="${esc(x.id)}" aria-label="${esc(x.name)} artır">+</button></div>`}).join('')}
   <label class="f">Not (isteğe bağlı)<input data-f="note" value="${esc(d.note)}" placeholder="Fire, rötuş, kat sayısı…"></label>
@@ -94,6 +96,13 @@ function modalView(){
   <label class="f">Satış / fatura tutarı (₺, KDV hariç)<input name="price" inputmode="decimal" value="${p.price||''}"></label>
   <label class="f">Durum<select name="status"><option value="acik" ${p.status!=='bitti'?'selected':''}>Açık</option><option value="bitti" ${p.status==='bitti'?'selected':''}>Bitti</option></select></label></div>
   <label class="f">Boyacıya not<input name="note" value="${esc(p.note)}"></label>
+  <h3>Kullanılacak malzemeler</h3><p class="mut sm" style="margin:0">Boyacı sadece seçtiklerinizi görür ve onlardan girer.</p>
+  <div class="chips">${mats().map(x=>`<button type="button" data-act="pmat" data-k="${esc(x.id)}" class="${(p.mats||[]).includes(x.id)?'on':''}">${(p.mats||[]).includes(x.id)?'✓ ':''}${esc(x.name)}</button>`).join('')}</div>
+  ${(p.mats||[]).length?'':'<p class="xs" style="color:var(--red);margin:0">Hiçbiri seçilmezse boyacı tüm malzemeleri görür.</p>'}
+  <h3>Boyanacak parçanın fotoğrafı ${(p.refs||[]).length?`(${p.refs.length}/4)`:''}</h3>
+  <div class="photos">${(p.refs||[]).map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((p.drive||{})[pid]||'')}" alt="Parça fotoğrafı ${i+1}"><button type="button" data-act="rmref" data-i="${i}">Kaldır</button></div>`).join('')}
+  ${(p.refs||[]).length<4?`<label class="add ${(p.refs||[]).length?'':'big'}" for="pph" tabindex="0" style="${(p.refs||[]).length?'':'min-height:150px'}">${ic('cam')}${(p.refs||[]).length?'Bir foto daha':'Parça fotoğrafı ekle (çek veya galeriden seç)'}</label>`:''}</div>
+  <input id="pph" type="file" accept="image/*" hidden multiple>
   <datalist id="custs">${custs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <datalist id="rals">${Object.keys(RAL).map(k=>`<option value="RAL ${k}">`).join('')}</datalist>
   ${p.code?`<p class="mut sm">Proje kodu: <b>${esc(p.code)}</b> — sevkiyat kaydına bu kod yazılınca iki program eşleşir.</p>`:''}
@@ -132,6 +141,10 @@ function modalView(){
  ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
  <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;
 }
+function suggestMats(type){return mats().filter(m=>rel(type,'Astar',m.id)>0||rel(type,'Son kat',m.id)>0).map(m=>m.id)}
+const projMats=p=>(p&&Array.isArray(p.mats)&&p.mats.length)?p.mats:null;
+function projThumb(p,sz){const r=(p.refs||[])[0];if(!r)return swatch(p.ral,sz);const z=sz?`width:${sz}px;height:${sz}px;`:'';const h=colorOf(p.ral);return `<div class="sw" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" style="${z}cursor:zoom-in"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı"><i class="chipc" style="background:${h||'#999'}"></i></div>`}
+function matTags(p){const l=projMats(p);return l?l.map(id=>matOf(id)).filter(Boolean).map(m=>`<span class="tag">${esc(m.name)}</span>`).join(''):''}
 function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüretan'?'pu':type==='Antipas'?'antipas':'sonkat';const map={'Astar':['astar','tiner','sert'],'Antipas':['antipas','tiner','sert'],'Ara kat':[paint,'tiner','sert'],'Son kat':[paint,'sert','tiner'],'Rötuş':[paint,'tiner','sert']};const l=map[stage]||[paint,'astar','sert','tiner'];const i=l.indexOf(k);return i<0?0:10-i}
 
 function confirmView(){

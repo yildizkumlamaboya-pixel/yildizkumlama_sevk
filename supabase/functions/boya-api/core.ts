@@ -75,7 +75,7 @@ function view(who: any, col: string, d: any, vis: Record<string, boolean>) {
   if (col === 'painters') return d.id === who.id ? pick(d, ['id', 'name', 'token', 'updatedAt', 'deleted']) : null;
   if (col === 'materials') return pick(d, ['id', 'name', 'unit', 'step', 'order', 'updatedAt', 'deleted']);
   if (col === 'config') return pick(d, ['id', 'company', 'updatedAt']);
-  if (col === 'projects') return vis[d.id] ? pick(d, ['id', 'code', 'date', 'name', 'customer', 'ral', 'type', 'painter', 'area', 'note', 'status', 'finalBy', 'finalAt', 'updatedAt', 'deleted']) : null;
+  if (col === 'projects') return vis[d.id] ? pick(d, ['id', 'code', 'date', 'name', 'customer', 'ral', 'type', 'painter', 'area', 'note', 'status', 'finalBy', 'finalAt', 'mats', 'refs', 'drive', 'updatedAt', 'deleted']) : null;
   if (col === 'entries') {
     if (d.painterId === who.id) return pick(d, ['id', 'projectId', 'painterId', 'date', 'time', 'photos', 'drive', 'items', 'note', 'stage', 'scope', 'status', 'updatedAt', 'deleted']);
     if (vis[d.projectId]) return pick(d, ['id', 'projectId', 'painterId', 'date', 'time', 'stage', 'scope', 'status', 'updatedAt', 'deleted']);
@@ -151,8 +151,10 @@ async function push(who: Who, st: Store, rows: any[]) {
 async function photoGet(who: Who, st: Store, id: string) {
   if (!/^[a-z0-9]{10,40}$/i.test(id)) return { ok: false, err: 'Geçersiz foto' };
   if (who.role !== 'admin') {
-    const es = await st.list(['entries']);
-    const mine = es.some(r => r.data.painterId === (who as any).id && r.data.drive && Object.values(r.data.drive).includes(id));
+    const pe = await st.list(['projects', 'entries']);
+    const vis = visible(who, pe.filter(r => r.col === 'projects'), pe.filter(r => r.col === 'entries'));
+    const has = (d: any) => d.drive && Object.values(d.drive).includes(id);
+    const mine = pe.some(r => r.col === 'entries' ? (r.data.painterId === (who as any).id && has(r.data)) : (vis[r.id] && has(r.data)));
     if (!mine) return { ok: false, err: 'Yetki yok' };
   }
   const b = await st.getPhoto(id + '.jpg');

@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='4.1';
+const VERSION='4.2';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -140,11 +140,11 @@ const Sync=(()=>{
   busy=true;state='eşitleniyor';paint();
   try{
    for(const k of Object.keys(S.dirty)){
-    const [col,id]=k.split('|');if(col!=='entries')continue;const e=byId('entries',id);if(!e||e.deleted)continue;
-    for(const pid of e.photos||[]){
+    const [col,id]=k.split('|');if(col!=='entries'&&col!=='projects')continue;const e=byId(col,id);if(!e||e.deleted)continue;
+    for(const pid of (col==='entries'?e.photos:e.refs)||[]){
      if(e.drive&&e.drive[pid])continue;const data=await Photos.get(pid);if(!data)continue;
-     const p=projOf(e.projectId)||{};
-     const r=await call({a:'photo',...c,name:[p.code||'',painterName(e.painterId),e.date,pid].join('_'),data:data.split(',')[1]});
+     const p=col==='entries'?(projOf(e.projectId)||{}):e;
+     const r=await call({a:'photo',...c,name:[p.code||'',col==='entries'?painterName(e.painterId):'parca',e.date||'',pid].join('_'),data:data.split(',')[1]});
      e.drive={...(e.drive||{}),[pid]:r.id};persist();
     }
    }
