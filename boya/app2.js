@@ -33,7 +33,7 @@ function painterView(){
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
   return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div>
   <div class="ttl">${esc(p.name)}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
   <div class="meta">${stageTags(p)}</div>
@@ -61,7 +61,7 @@ function modalView(){
   const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
   const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
   title=p.name;
-  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${p.customer?' · '+esc(p.customer):''}</span><b>${esc(p.ral)}</b></div>
+  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${p.customer?' · '+esc(p.customer):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
   ${(p.refs||[]).length?`<div class="refs">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
@@ -90,10 +90,8 @@ function modalView(){
   <div class="grid2"><label class="f">Müşteri<input name="customer" list="custs" value="${esc(p.customer)}"></label>
   <label class="f">Renk kodu *<input name="ral" required list="rals" value="${esc(p.ral)}" placeholder="RAL 7016"></label>
   <label class="f">Boya tipi<select name="type">${TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
-  <label class="f">Alan (m²)<input name="area" inputmode="decimal" value="${p.area||''}"></label>
-  <label class="f">Adet<input name="qty" inputmode="numeric" value="${p.qty||''}"></label>
-  <label class="f">Ağırlık (kg)<input name="kg" inputmode="decimal" value="${p.kg||''}"></label>
-  <label class="f">Satış / fatura tutarı (₺, KDV hariç)<input name="price" inputmode="decimal" value="${p.price||''}"></label>
+  <label class="f">Boya kalınlığı (mikron)<select name="micronSel"><option value="yok" ${p.micronSel==='yok'?'selected':''}>Mikron yok</option>${MICRONS.map(x=>`<option value="${x}" ${String(p.micronSel)===String(x)?'selected':''}>${x} µm</option>`).join('')}<option value="diger" ${p.micronSel==='diger'?'selected':''}>Diğer…</option></select></label>
+  ${p.micronSel==='diger'?`<label class="f">Mikron değeri<input name="micronVal" inputmode="numeric" value="${esc(p.micronVal||'')}" placeholder="ör. 180"></label>`:''}
   <label class="f">Durum<select name="status"><option value="acik" ${p.status!=='bitti'?'selected':''}>Açık</option><option value="bitti" ${p.status==='bitti'?'selected':''}>Bitti</option></select></label></div>
   <label class="f">Boyacıya not<input name="note" value="${esc(p.note)}"></label>
   <h3>Kullanılacak malzemeler</h3><p class="mut sm" style="margin:0">Boyacı sadece seçtiklerinizi görür ve onlardan girer.</p>
@@ -141,6 +139,8 @@ function modalView(){
  ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
  <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;
 }
+const MICRONS=[30,40,50,60,70,80,100,120,150,200,250,300];
+const micronTxt=p=>+p.micron>0?QF.format(+p.micron)+' µm':'';
 function suggestMats(type){return mats().filter(m=>rel(type,'Astar',m.id)>0||rel(type,'Son kat',m.id)>0).map(m=>m.id)}
 const projMats=p=>(p&&Array.isArray(p.mats)&&p.mats.length)?p.mats:null;
 function projThumb(p,sz){const r=(p.refs||[])[0];if(!r)return swatch(p.ral,sz);const z=sz?`width:${sz}px;height:${sz}px;`:'';const h=colorOf(p.ral);return `<div class="sw" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" style="${z}cursor:zoom-in"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı"><i class="chipc" style="background:${h||'#999'}"></i></div>`}

@@ -17,28 +17,25 @@ function costData(){
 function bars(list,lab,red){const max=list[0]?.c||0;return `<div class="bars">${list.map(x=>`<div class="bar"><div class="l"><span>${lab(x)}</span><b class="cost">${tl(x.c)}</b></div><div class="t"><i class="${red&&red(x)?'red':''}" style="width:${max?Math.max(2,x.c/max*100):0}%"></i></div></div>`).join('')}</div>`}
 function maliyetTab(){
  const d=costData();const r=range();
- const sP=d.sales.reduce((s,x)=>s+(+x.p.price),0),sC=d.sales.reduce((s,x)=>s+x.all,0);
  return `<h2>Maliyet analizi</h2>${periodChips()}
  <p class="mut sm">${period==='tumu'?'Tüm kayıtlar':trDate(r[0])+' – '+trDate(r[1])} · boyacıların kayıt tarihine göre</p>
  <div class="kpis"><div class="kpi big"><span class="mut sm">Toplam boya maliyeti</span><b>${tl(d.total)}</b></div>
  <div class="kpi"><span class="mut sm">Proje / kayıt</span><b>${d.prow.length} / ${d.en.length}</b></div>
- <div class="kpi"><span class="mut sm">Ortalama ₺/m² (biten işler)</span><b>${d.avgM2===null?'—':tl2(d.avgM2)}</b></div>
- ${sP?`<div class="kpi"><span class="mut sm">Satışın boyaya giden payı</span><b>%${QF.format(Math.round(sC/sP*100))}</b></div>`:''}</div>
+</div>
  ${d.byMat.length?`<h3>Malzemeye göre</h3>${bars(d.byMat,x=>`${esc(x.n)} <span class="mut sm">${QF.format(x.q)} ${esc(x.u)}</span>`)}`:''}
- ${d.byType.length?`<h3>Boya tipine göre m² maliyeti</h3><table class="stack"><thead><tr><th>Boya tipi</th><th class="n">Proje</th><th class="n">Toplam m²</th><th class="n">₺/m²</th></tr></thead><tbody>${d.byType.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td class="n">${t.k}</td><td class="n">${QF.format(t.a)}</td><td class="n"><b>${tl2(t.c/t.a)}</b></td></tr>`).join('')}</tbody></table>`:''}
  ${d.byS.length?`<h3>Aşamaya göre</h3>${bars(d.byS,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  ${d.byP.length?`<h3>Boyacıya göre</h3>${bars(d.byP,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  ${d.byC.length?`<h3>Müşteriye göre</h3>${bars(d.byC,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  <h3>Proje bazında</h3>
- ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk / tip</th><th>Malzeme (dönem)</th><th class="n">Dönem maliyeti</th><th class="n">₺/m²</th><th class="n">Satış − boya</th></tr></thead><tbody>
- ${d.prow.map(r=>`<tr><td><b>${esc(r.p.name)}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(r.p.customer||'')}</span></td><td>${esc(r.p.ral)}<br><span class="mut">${esc(r.p.type)}</span></td><td>${esc(itemsText(r.it))}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${r.m2===null?'—':tl2(r.m2)}</td><td class="n">${r.kar===null?'—':`<span style="color:${r.kar<0?'var(--red)':'var(--ok)'}">${tl(r.kar)}</span>`}</td></tr>`).join('')}
- </tbody></table><p class="mut xs">₺/m² ve “satış − boya” projenin tüm kayıtlarıyla hesaplanır; işçilik, kumlama ve genel gider dahil değildir.</p>`:'<div class="empty">Bu dönemde kayıt yok.</div>'}
+ ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk / tip</th><th>Malzeme (dönem)</th><th class="n">Mikron</th><th class="n">Dönem maliyeti</th><th class="n">Toplam maliyet</th></tr></thead><tbody>
+ ${d.prow.map(r=>`<tr><td><b>${esc(r.p.name)}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(r.p.customer||'')}</span></td><td>${esc(r.p.ral)}<br><span class="mut">${esc(r.p.type)}</span></td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
+ </tbody></table><p class="mut xs">Toplam maliyet projenin tüm kayıtlarıyla hesaplanır; işçilik, kumlama ve genel gider dahil değildir.</p>`:'<div class="empty">Bu dönemde kayıt yok.</div>'}
  <div class="row" style="margin-top:14px"><button class="gh" data-act="csv">Tabloyu kopyala (Excel'e yapıştır)</button></div><div id="csvbox"></div>`;
 }
 function csvText(){
- const d=costData();const ms=mats();const h=['Kod','Proje','Müşteri','Renk','Boya tipi','m²','Durum',...ms.map(m=>m.name+' ('+m.unit+')'),'Dönem maliyeti TL','Toplam maliyet TL','TL/m²','Satış TL','Satış-boya TL'];
+ const d=costData();const ms=mats();const h=['Kod','Proje','Müşteri','Renk','Boya tipi','Mikron','Durum',...ms.map(m=>m.name+' ('+m.unit+')'),'Dönem maliyeti TL','Toplam maliyet TL'];
  const q=v=>{const s=String(v??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
- return [h,...d.prow.map(r=>[r.p.code,r.p.name,r.p.customer,r.p.ral,r.p.type,r.p.area||'',r.p.status==='bitti'?'Bitti':'Açık',...ms.map(m=>r.it[m.id]?QF.format(r.it[m.id]):''),Math.round(r.c),Math.round(r.all),r.m2===null?'':QF.format(r.m2),r.p.price||'',r.kar===null?'':Math.round(r.kar)])].map(l=>l.map(q).join('\t')).join('\n');
+ return [h,...d.prow.map(r=>[r.p.code,r.p.name,r.p.customer,r.p.ral,r.p.type,+r.p.micron>0?+r.p.micron:'',r.p.status==='bitti'?'Bitti':'Açık',...ms.map(m=>r.it[m.id]?QF.format(r.it[m.id]):''),Math.round(r.c),Math.round(r.all)])].map(l=>l.map(q).join('\t')).join('\n');
 }
 
 function dahaTab(){
@@ -47,7 +44,6 @@ function dahaTab(){
  <button class="li" data-act="tab" data-v="boyaci">${ic('kayit')}<span class="g">Boyacılar ve linkler<br><span class="sm mut" style="font-weight:400">İsim yaz → link oluştur → WhatsApp'tan gönder</span></span>${ic('chev')}</button>
  <button class="li" data-act="xlsx">${ic('maliyet')}<span class="g">Excel'e aktar (.xlsx)<br><span class="sm mut" style="font-weight:400">Projeler, kayıtlar, boyacılar, malzemeler, alışlar — ayrı sayfalarda</span></span>${ic('chev')}</button>
  <button class="li" data-act="tab" data-v="stok">${ic('stok')}<span class="g">Boya stoku${low?` <span class="tag red">${low} kritik</span>`:''}<br><span class="sm mut" style="font-weight:400">Alış, sayım, eldeki stok ve değeri</span></span>${ic('chev')}</button>
- <button class="li" data-act="tab" data-v="hesap">${ic('hesap')}<span class="g">Teklif için boya hesabı<br><span class="sm mut" style="font-weight:400">Geçmiş işlere göre tahmini boya maliyeti</span></span>${ic('chev')}</button>
  <button class="li" data-act="tab" data-v="ayar">${ic('ayar')}<span class="g">Ayarlar<br><span class="sm mut" style="font-weight:400">Malzemeler, PIN, bulut bağlantısı, yedek</span></span>${ic('chev')}</button></div>`;
 }
 

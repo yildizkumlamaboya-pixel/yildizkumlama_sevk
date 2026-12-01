@@ -75,7 +75,7 @@ function view(who: any, col: string, d: any, vis: Record<string, boolean>) {
   if (col === 'painters') return d.id === who.id ? pick(d, ['id', 'name', 'token', 'updatedAt', 'deleted']) : null;
   if (col === 'materials') return pick(d, ['id', 'name', 'unit', 'step', 'order', 'updatedAt', 'deleted']);
   if (col === 'config') return pick(d, ['id', 'company', 'updatedAt']);
-  if (col === 'projects') return vis[d.id] ? pick(d, ['id', 'code', 'date', 'name', 'customer', 'ral', 'type', 'painter', 'area', 'note', 'status', 'finalBy', 'finalAt', 'mats', 'refs', 'drive', 'updatedAt', 'deleted']) : null;
+  if (col === 'projects') return vis[d.id] ? pick(d, ['id', 'code', 'date', 'name', 'customer', 'ral', 'type', 'painter', 'area', 'note', 'status', 'finalBy', 'finalAt', 'mats', 'refs', 'drive', 'micron', 'updatedAt', 'deleted']) : null;
   if (col === 'entries') {
     if (d.painterId === who.id) return pick(d, ['id', 'projectId', 'painterId', 'date', 'time', 'photos', 'drive', 'items', 'note', 'stage', 'scope', 'status', 'updatedAt', 'deleted']);
     if (vis[d.projectId]) return pick(d, ['id', 'projectId', 'painterId', 'date', 'time', 'stage', 'scope', 'status', 'updatedAt', 'deleted']);
