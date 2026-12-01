@@ -421,6 +421,7 @@ function shipmentToRow(r) {
     topcoat_used: r.topcoatUsed || '',
     thinner_used: r.thinnerUsed || '',
     ral_code:     r.ralCode     || '',
+    lines:        hasLines(r) ? r.lines : null,
     updated_at:   new Date(r.updatedAt || r.createdAt || Date.now()).toISOString(),
   };
 }
@@ -452,6 +453,7 @@ function rowToShipment0(row) {
     topcoatUsed:  row.topcoat_used || '',
     thinnerUsed:  row.thinner_used || '',
     ralCode:      row.ral_code     || '',
+    lines:        (Array.isArray(row.lines) && row.lines.length > 1) ? row.lines : null,
     createdAt:    row.created_at ? new Date(row.created_at).getTime() : Date.now(),
     updatedAt:    row.updated_at ? new Date(row.updated_at).getTime() : Date.now(),
   };
@@ -1131,7 +1133,7 @@ function backupStatusMessage(mode) {
 
 /* ============================== app state ============================== */
 function emptyForm() {
-  return { date: todayISO(), company: '', plate: '', driver: '', driverPhone: '', driverTC: '', paintDetails: '', signature: null, tonnage: '', tonnageUnit: 'kg', invoiced: false, photos: [] };
+  return { date: todayISO(), company: '', plate: '', driver: '', driverPhone: '', driverTC: '', paintDetails: '', signature: null, tonnage: '', tonnageUnit: 'kg', invoiced: false, photos: [], lineName: '', lines: [], linePrice0: '' };
 }
 function emptyQuoteForm() {
   return { date: todayISO(), company: '', work: '', paintThickness: '', tonnage: '', tonnageUnit: 'ton', price: '', status: 'bekliyor', notes: '' };
@@ -1643,6 +1645,7 @@ function assistantPatch(base, f) {
   if (f.aciklama != null) r.paintDetails = up(f.aciklama);
   if (f.tarih != null && /^\d{4}-\d{2}-\d{2}$/.test(f.tarih)) r.date = f.tarih;
   if (f.miktar != null && f.miktar !== '') r.tonnage = String(f.miktar);
+  if ((f.miktar != null && f.miktar !== '') || f.birimFiyat !== undefined) r.lines = null; // asistan toplamı değiştirirse kalem dökümü geçersiz olur
   if (f.birim != null && ['kg', 'ton', 'm2', 'adet'].indexOf(f.birim) >= 0) r.tonnageUnit = f.birim;
   if (f.birimFiyat !== undefined) r.unitPrice = (f.birimFiyat === null || f.birimFiyat === '') ? '' : parseFloat(f.birimFiyat);
   if (f.boyaMaliyeti !== undefined) r.paintCost = (f.boyaMaliyeti === null || f.boyaMaliyeti === '') ? '' : parseFloat(f.boyaMaliyeti);
@@ -2235,6 +2238,17 @@ function filteredShipments() {
   });
 }
 
+/** Formdaki ek satırları kayda yazar: toplam miktar + (fiyatlar tamamsa) ağırlıklı ortalama birim fiyat. */
+function applyFormLines(record, f) {
+  const extras = (f.lines || []).filter((l) => String(l.name || '').trim() || lineQty(l) > 0);
+  if (!extras.length) { record.lines = null; return; }
+  const all = [{ name: String(f.lineName || '').trim().toLocaleUpperCase('tr-TR'), qty: lineQty({ qty: f.tonnage }), price: f.linePrice0 === undefined ? '' : f.linePrice0 }]
+    .concat(extras.map((l) => ({ name: String(l.name || '').trim().toLocaleUpperCase('tr-TR'), qty: lineQty(l), price: l.price === undefined ? '' : l.price })));
+  record.lines = all.map((l) => ({ name: l.name, qty: l.qty, price: linePriceNum(l) === null ? '' : linePriceNum(l) }));
+  const tot = linesTotalQty(record.lines);
+  record.tonnage = tot > 0 ? String(tot) : '';
+  record.unitPrice = linesAvgPrice(record.lines);
+}
 async function saveShipment() {
   const f = state.form;
   const wasEdit = !!state.editingId;
@@ -2253,6 +2267,7 @@ async function saveShipment() {
         driverTC: (f.driverTC || '').trim(), paintDetails: f.paintDetails.trim().toUpperCase(), signature: f.signature,
         tonnage: f.tonnage, tonnageUnit: f.tonnageUnit || 'kg', invoiced: !!f.invoiced, photos: f.photos, createdAt: Date.now(),
       };
+  applyFormLines(record, f);
   record.updatedAt = Date.now();
   try {
     await dbPut(record);
@@ -2293,8 +2308,117 @@ async function confirmDelete() {
   }
   state.pendingDelete = null; render();
 }
+/* ============================== Sevkiyat birleştirme ============================== */
+function toggleMergeSel(id) {
+  state.mergeSel = state.mergeSel || [];
+  const i = state.mergeSel.indexOf(id);
+  if (i >= 0) state.mergeSel.splice(i, 1); else state.mergeSel.push(id);
+  render();
+}
+function buildMerged(ids) {
+  const recs = ids.map((id) => state.shipments.find((x) => x.id === id)).filter(Boolean)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.seq || 0) - (b.seq || 0));
+  if (recs.length < 2) return { err: 'Birleştirmek için en az 2 sevkiyat seç.' };
+  const co0 = waNormCo(recs[0].company);
+  if (recs.some((r) => waNormCo(r.company) !== co0)) return { err: 'Seçilen sevkiyatların firması aynı olmalı.' };
+  const unit = recs[0].tonnageUnit || 'kg';
+  if (recs.some((r) => hasQty(r) && (r.tonnageUnit || 'kg') !== unit)) return { err: 'Seçilen sevkiyatların birimleri farklı (kg / ton / adet karışık).' };
+  const uniq = (arr) => Array.from(new Set(arr.map((x) => String(x || '').trim()).filter(Boolean)));
+  const parts = [];
+  recs.forEach((r) => {
+    if (hasLines(r)) r.lines.forEach((l) => parts.push({ name: l.name || '', qty: lineQty(l), price: linePriceNum(l) === null ? '' : linePriceNum(l) }));
+    else if (hasQty(r)) parts.push({ name: (r.paintDetails || '').slice(0, 24), qty: parseFloat(r.tonnage), price: hasPrice(r) ? parseFloat(r.unitPrice) : '' });
+  });
+  const prices = uniq(parts.map((p) => p.price));
+  const anyLines = recs.some(hasLines);
+  const primary = recs[0];
+  const m = Object.assign({}, primary, { updatedAt: Date.now() });
+  delete m._searchIdx;
+  m.plate = uniq(recs.map((r) => r.plate)).join(' / ');
+  m.driver = uniq(recs.map((r) => r.driver))[0] || '';
+  m.driverPhone = uniq(recs.map((r) => r.driverPhone))[0] || '';
+  m.paintDetails = uniq(recs.map((r) => r.paintDetails)).join(' / ');
+  m.invoiced = recs.every((r) => r.invoiced);
+  m.photos = [].concat(...recs.map((r) => Array.isArray(r.photos) ? r.photos : []));
+  m.signature = (recs.find((r) => r.signature) || {}).signature || null;
+  m.astarUsed = uniq(recs.map((r) => r.astarUsed)).join(' + ');
+  m.topcoatUsed = uniq(recs.map((r) => r.topcoatUsed)).join(' + ');
+  m.thinnerUsed = uniq(recs.map((r) => r.thinnerUsed)).join(' + ');
+  m.ralCode = uniq(recs.map((r) => r.ralCode))[0] || '';
+  const pcs = recs.map((r) => parseFloat(r.paintCost)).filter((v) => !isNaN(v));
+  m.paintCost = pcs.length ? Math.round(pcs.reduce((a, b) => a + b, 0) * 100) / 100 : '';
+  m.tonnageUnit = unit;
+  if (anyLines || prices.length > 1) {
+    // farklı fiyatlar var: kalemler olarak koru
+    m.lines = parts.map((p) => ({ name: p.name, qty: p.qty, price: p.price }));
+    m.tonnage = String(linesTotalQty(m.lines));
+    m.unitPrice = linesAvgPrice(m.lines);
+  } else {
+    m.lines = null;
+    const tot = Math.round(parts.reduce((a, p) => a + p.qty, 0) * 1000) / 1000;
+    m.tonnage = tot > 0 ? String(tot) : '';
+    m.unitPrice = prices.length === 1 ? parts.find((p) => p.price !== '').price : '';
+  }
+  return { recs, merged: m, others: recs.slice(1) };
+}
+async function doMerge() {
+  const pm = state.pendingMerge; if (!pm) return;
+  pm.busy = true; render();
+  try {
+    try { await createAutoBackup('birlestirme-oncesi', true); } catch (e) {}
+    const m = pm.merged;
+    await dbPut(m);
+    if (supabaseClient) cloudPushShipment(m).catch(() => {});
+    m._searchIdx = computeSearchIndex(m);
+    const idx = state.shipments.findIndex((x) => x.id === m.id); if (idx >= 0) state.shipments[idx] = m;
+    for (const o of pm.others) {
+      const rec = Object.assign({}, o, { deletedAt: Date.now(), updatedAt: Date.now() }); delete rec._searchIdx;
+      await dbPut(rec); unmarkRestored(o.id); markDeleted(o.id);
+      if (supabaseClient) { const ok = await cloudDeleteShipment(o.id); if (ok) unmarkDeleted(o.id); }
+      state.shipments = state.shipments.filter((x) => x.id !== o.id);
+      state.trash.unshift(rec);
+    }
+    state.mergeMode = false; state.mergeSel = []; state.pendingMerge = null;
+    state.successMsg = pm.recs.length + ' sevkiyat birleştirildi (#' + String(m.seq || 0).padStart(4, '0') + '). Geçmiş ekranından geri alınabilir.';
+    setTimeout(() => { state.successMsg = ''; render(); }, 7000);
+    try { await refreshStorageInfo(); } catch (e) {}
+  } catch (e) { state.error = 'Birleştirilemedi.'; state.pendingMerge = null; }
+  render();
+}
+function renderMergeBar() {
+  const n = (state.mergeSel || []).length;
+  return h('div', { style: { position: 'fixed', left: '12px', right: '12px', bottom: 'calc(88px + env(safe-area-inset-bottom))', zIndex: '60', background: 'var(--cream)', border: '2px solid var(--accent)', borderRadius: '16px', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: '10px', boxShadow: '0 8px 24px rgba(0,0,0,.35)' } }, [
+    h('div', { style: { flex: '1', fontWeight: '800', fontSize: '14px' } }, n + ' sevkiyat seçili'),
+    btn(['İptal'], { onclick: () => { state.mergeMode = false; state.mergeSel = []; render(); }, style: { padding: '9px 14px', fontSize: '13px' } }, 'var(--paper2)', 'var(--ink)'),
+    btn([ic('copy', 14), ' Birleştir'], { disabled: n < 2, onclick: () => { const r = buildMerged(state.mergeSel); if (r.err) { state.error = r.err; render(); setTimeout(() => { state.error = ''; render(); }, 4500); return; } state.pendingMerge = r; render(); }, style: { padding: '9px 16px', fontSize: '13.5px', opacity: n < 2 ? '.5' : '1' } }, 'var(--accent)', 'var(--on-accent)'),
+  ]);
+}
+function renderMergeModal() {
+  const pm = state.pendingMerge, m = pm.merged;
+  const overlay = h('div', { style: { position: 'fixed', inset: '0', background: 'rgba(0,0,0,.6)', zIndex: '80', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }, onclick: () => { if (!pm.busy) { state.pendingMerge = null; render(); } } });
+  const box = h('div', { onclick: (e) => e.stopPropagation(), style: { background: 'var(--paper)', borderRadius: '18px', padding: '18px', width: '100%', maxWidth: '440px', maxHeight: '86vh', overflowY: 'auto' } });
+  box.appendChild(h('div', { style: { fontWeight: '800', fontSize: '16px', marginBottom: '6px' } }, pm.recs.length + ' sevkiyat birleştirilsin mi?'));
+  box.appendChild(h('div', { style: { fontSize: '13px', color: 'var(--inkSoft)', lineHeight: '1.5', marginBottom: '12px' } }, 'Hepsi tek kayıtta toplanır, diğerleri silinir (Geçmiş ekranından geri alınabilir). Birleştirmeden önce otomatik yedek alınır.'));
+  const info = h('div', { style: { background: 'var(--paper2)', borderRadius: '12px', padding: '10px 12px', fontSize: '13px', lineHeight: '1.7' } });
+  info.appendChild(h('div', { style: { fontWeight: '800' } }, m.company + ' · #' + String(m.seq || 0).padStart(4, '0') + ' kalacak'));
+  info.appendChild(h('div', {}, 'Tarih: ' + formatDateTR(m.date)));
+  if (m.plate) info.appendChild(h('div', {}, 'Plaka: ' + m.plate));
+  info.appendChild(h('div', { style: { fontWeight: '700' } }, 'Toplam: ' + (m.tonnage ? m.tonnage + ' ' + unitLabel(m.tonnageUnit) : 'Miktar yok')));
+  if (hasLines(m)) info.appendChild(h('div', { style: { fontSize: '12.5px' } }, '🧱 ' + linesText(m)));
+  else if (hasUnitPrice(m)) info.appendChild(h('div', {}, 'Birim fiyat: ' + formatMoney(parseFloat(m.unitPrice))));
+  if (m.paintDetails) info.appendChild(h('div', { style: { fontSize: '12.5px' } }, 'Boya: ' + m.paintDetails));
+  info.appendChild(h('div', { style: { fontSize: '12.5px', color: 'var(--inkSoft)' } }, 'Silinecek: ' + pm.others.map((o) => '#' + String(o.seq || 0).padStart(4, '0')).join(', ')));
+  box.appendChild(info);
+  const row = h('div', { style: { display: 'flex', gap: '10px', marginTop: '14px' } });
+  row.appendChild(btn(['Vazgeç'], { onclick: () => { state.pendingMerge = null; render(); }, disabled: pm.busy, style: { flex: '1', justifyContent: 'center', padding: '12px' } }, 'var(--paper2)', 'var(--ink)'));
+  row.appendChild(btn([pm.busy ? 'Birleştiriliyor…' : 'Birleştir'], { onclick: doMerge, disabled: pm.busy, style: { flex: '1', justifyContent: 'center', padding: '12px' } }, 'var(--accent)', 'var(--on-accent)'));
+  box.appendChild(row);
+  overlay.appendChild(box);
+  return overlay;
+}
 function openEdit(s) {
   state.form = { date: s.date, company: s.company, plate: s.plate, driver: s.driver, driverPhone: s.driverPhone || '', driverTC: s.driverTC || '', paintDetails: s.paintDetails || '', signature: s.signature || null, tonnage: s.tonnage || '', tonnageUnit: s.tonnageUnit || 'ton', invoiced: !!s.invoiced, photos: s.photos || [] };
+  if (hasLines(s)) { state.form.tonnage = String(lineQty(s.lines[0]) || ''); state.form.lineName = s.lines[0].name || ''; state.form.linePrice0 = s.lines[0].price === undefined ? '' : s.lines[0].price; state.form.lines = s.lines.slice(1).map((l) => ({ name: l.name || '', qty: String(lineQty(l) || ''), price: l.price === undefined ? '' : l.price })); } else { state.form.lineName = ''; state.form.lines = []; state.form.linePrice0 = ''; }
   state.editingId = s.id; state.error = ''; goTo('form'); render();
 }
 function duplicateShipment(s) {
@@ -2302,7 +2426,9 @@ function duplicateShipment(s) {
     company: s.company || '', plate: s.plate || '', driver: s.driver || '',
     driverPhone: s.driverPhone || '', driverTC: s.driverTC || '',
     paintDetails: s.paintDetails || '', tonnage: s.tonnage || '', tonnageUnit: s.tonnageUnit || 'kg',
+    lineName: '', lines: [], linePrice0: '',
   });
+  if (hasLines(s)) { state.form.tonnage = String(lineQty(s.lines[0]) || ''); state.form.lineName = s.lines[0].name || ''; state.form.lines = s.lines.slice(1).map((l) => ({ name: l.name || '', qty: String(lineQty(l) || ''), price: '' })); }
   state.editingId = null;
   state.error = '';
   state.quickEntryNotice = false;
@@ -2315,7 +2441,7 @@ function buildCostRows(list) {
   return list.map((s) => ({
     'Sevk Tarihi': formatDateTR(s.date),
     'Firma Adı': s.company,
-    'Boya Detayları': s.paintDetails || '',
+    'Boya Detayları': (s.paintDetails || '') + (hasLines(s) ? ' [' + linesText(s) + ']' : ''),
     'Malzeme Miktarı': s.tonnage ? s.tonnage : '⚠ GİRİLMEMİŞ',
     Birim: s.tonnage ? unitLabel(s.tonnageUnit) : '',
     'Fatura Durumu': s.invoiced ? 'KESİLDİ' : '⚠ KESİLMEDİ',
@@ -2600,6 +2726,14 @@ function attachSignaturePad(canvas, initialValue, onChange) {
 }
 
 /* ============================== shared bits ============================== */
+/** Arama kutusuna tek dokunuşla temizleyen ✕ düğmesi ekler (yazı varken görünür). */
+function searchClear(inp, onClear) {
+  const x = h('span', { title: 'Temizle', 'aria-label': 'Temizle', style: { position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', width: '28px', height: '28px', borderRadius: '50%', background: 'var(--paper2)', color: 'var(--ink)', display: inp.value ? 'flex' : 'none', alignItems: 'center', justifyContent: 'center', fontWeight: '800', fontSize: '15px', cursor: 'pointer', lineHeight: '1' } }, '✕');
+  x.addEventListener('pointerdown', (e) => { e.preventDefault(); inp.value = ''; x.style.display = 'none'; onClear(); inp.focus(); });
+  inp.addEventListener('input', () => { x.style.display = inp.value ? 'flex' : 'none'; });
+  inp.style.paddingRight = '40px';
+  return x;
+}
 function inputEl(props) { return h('input', Object.assign({ className: 'input' }, props)); }
 function field(label, node) { return h('div', { className: 'field' }, [h('div', { className: 'label' }, label), node]); }
 function btn(children, props, colorBg, colorFg) {
@@ -2725,10 +2859,12 @@ function renderListView() {
   const searchWrap = h('div', { style: { position: 'relative', flex: '1' } });
   searchWrap.appendChild(h('span', { style: { position: 'absolute', left: '10px', top: '12px', color: 'var(--inkSoft)' } }, [ic('search', 16)]));
   const debouncedListSearch = debounce(() => { state.listPage = 1; rerenderResults(); }, 180);
-  searchWrap.appendChild(inputEl({ value: state.query, placeholder: 'Sevk no, plaka, firma, şoför ara', style: { paddingLeft: '32px', fontSize: '14px' }, oninput: (e) => { state.query = e.target.value; debouncedListSearch(); } }));
+  const listQ = inputEl({ value: state.query, placeholder: 'Sevk no, plaka, firma, şoför ara', style: { paddingLeft: '32px', fontSize: '14px' }, oninput: (e) => { state.query = e.target.value; debouncedListSearch(); } });
+  searchWrap.appendChild(listQ); searchWrap.appendChild(searchClear(listQ, () => { state.query = ''; state.listPage = 1; rerenderResults(); }));
   searchRow.appendChild(searchWrap);
   searchRow.appendChild(btn([ic('refresh', 16)], { onclick: loadAll, title: 'Listeyi yenile', style: { width: '40px', justifyContent: 'center', padding: '0' } }, 'var(--cream)', 'var(--ink)'));
   searchRow.lastChild.style.border = '1.5px solid var(--line)';
+  searchRow.appendChild(btn([ic('copy', 15)], { onclick: () => { state.mergeMode = !state.mergeMode; state.mergeSel = []; render(); }, title: 'Sevkiyatları birleştir', style: { width: '40px', justifyContent: 'center', padding: '0', border: '1.5px solid ' + (state.mergeMode ? 'var(--accent)' : 'var(--line)') } }, state.mergeMode ? 'var(--accent)' : 'var(--cream)', state.mergeMode ? 'var(--on-accent)' : 'var(--ink)'));
   container.appendChild(searchRow);
 
   const filterToggleLabel = h('span', { id: 'filter-toggle-count-label' }, 'Filtrele');
@@ -3088,10 +3224,11 @@ async function shipmentImageBlob(s) {
   rows.push(['Tarih', formatDateTR(s.date)]);
   if (s.plate) rows.push(['Plaka / Araç', s.plate]);
   if (s.driver) rows.push(['Şoför', s.driver + (s.driverPhone ? ' · ' + s.driverPhone : '')]);
-  rows.push(['Miktar', s.tonnage ? (s.tonnage + ' ' + unitLabel(s.tonnageUnit)) : 'Girilmedi']);
+  rows.push([hasLines(s) ? 'Toplam Miktar' : 'Miktar', s.tonnage ? (s.tonnage + ' ' + unitLabel(s.tonnageUnit)) : 'Girilmedi']);
+  if (hasLines(s)) s.lines.forEach((l) => rows.push(['• ' + (l.name || 'Kalem'), fmtNum(lineQty(l)) + ' ' + unitLabel(s.tonnageUnit) + (linePriceNum(l) !== null ? ' × ' + formatMoney(linePriceNum(l)) : '')]));
   if (hasUnitPrice(s)) {
     const amount = costAmount(s);
-    rows.push(['Birim Fiyat', formatMoney(parseFloat(s.unitPrice)) + ' / ' + unitLabel(s.tonnageUnit)]);
+    if (!hasLines(s)) rows.push(['Birim Fiyat', formatMoney(parseFloat(s.unitPrice)) + ' / ' + unitLabel(s.tonnageUnit)]);
     if (amount !== null) {
       rows.push(['Tutar (KDV hariç)', formatMoney(amount)]);
       rows.push(['KDV (%' + getVatRate() + ')', formatMoney(withVat(amount) - amount)]);
@@ -3198,7 +3335,8 @@ function buildResultsList(filtered) {
     let bg = 'var(--cream)', borderColor = 'var(--line)';
     if (hasIssue) { bg = 'var(--danger-bg)'; borderColor = 'var(--stamp)'; }
     else if (!missingTonnage) { bg = 'var(--signed-bg)'; borderColor = 'var(--signed)'; }
-    const card = h('div', { className: 'card', style: { background: bg, border: '1.5px solid ' + borderColor, borderLeft: '4px solid ' + borderColor }, onclick: () => { state.selectedId = s.id; goTo('detail'); render(); } });
+    const card = h('div', { className: 'card', style: { background: bg, border: '1.5px solid ' + borderColor, borderLeft: '4px solid ' + borderColor }, onclick: () => { if (state.mergeMode) { toggleMergeSel(s.id); return; } state.selectedId = s.id; goTo('detail'); render(); } });
+    if (state.mergeMode) { const on = (state.mergeSel || []).indexOf(s.id) >= 0; card.style.outline = on ? '3px solid var(--accent)' : 'none'; card.style.outlineOffset = '1px'; card.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', fontWeight: '800', fontSize: '13px', color: on ? 'var(--accent-text)' : 'var(--inkSoft)' } }, [h('span', { style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (on ? 'var(--accent)' : 'var(--steel)'), background: on ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' } }, on ? '✓' : ''), on ? 'Seçildi' : 'Seçmek için dokun'])); }
     const titleRow = h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px', gap: '8px' } }, [
       h('div', { style: { fontFamily: "'Inter',sans-serif", fontWeight: '600', fontSize: '16px' } }, s.company),
     ]);
@@ -3217,6 +3355,7 @@ function buildResultsList(filtered) {
     if (s.driverPhone) metaRow.appendChild(h('span', {}, s.driverPhone));
     metaRow.appendChild(h('span', { style: { color: s.tonnage ? 'var(--inkSoft)' : 'var(--stamp)', fontWeight: s.tonnage ? '400' : '700' } }, s.tonnage ? (s.tonnage + ' ' + unitLabel(s.tonnageUnit)) : 'MİKTAR GİRİLMEMİŞ'));
     card.appendChild(metaRow);
+    if (hasLines(s)) card.appendChild(h('div', { style: { marginTop: '6px', fontSize: '12.5px', fontWeight: '600', color: 'var(--ink)', background: 'var(--paper2)', borderRadius: '8px', padding: '6px 9px', lineHeight: '1.5' } }, '🧱 ' + linesText(s)));
     if (s.paintDetails) card.appendChild(h('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', fontSize: '12.5px', fontWeight: '600', color: 'var(--primary)', background: 'var(--accent-soft-bg)', border: '1px solid var(--accent-soft-border)', borderRadius: '10px', padding: '6px 10px' } }, [h('span', {}, '🎨'), h('span', {}, s.paintDetails)]));
 
     /* ---- Maliyet sekmesinden girilen birim fiyat ve türevleri ---- */
@@ -3339,7 +3478,37 @@ function renderFormView() {
   if (f.tonnageUnit === 'ton') unitOptionDefs.unshift(['ton', 'ton']);
   const unitSel = h('select', { className: 'input', style: { width: '90px', flex: '0 0 90px' }, onchange: (e) => (f.tonnageUnit = e.target.value) }, unitOptionDefs.map(([v, l]) => h('option', { value: v }, l)));
   unitSel.value = f.tonnageUnit; qtyWrap.appendChild(unitSel);
-  container.appendChild(field([ic('package', 13), ' Malzeme Miktarı'], qtyWrap));
+  const qtyField = h('div', {});
+  const linesBox = h('div', { style: { marginTop: '8px' } });
+  const totalHint = h('div', { style: { fontSize: '12.5px', fontWeight: '700', color: 'var(--ink)', marginTop: '8px', fontFamily: "'IBM Plex Mono',monospace" } });
+  function drawLines() {
+    linesBox.innerHTML = '';
+    const unitTxt = () => unitLabel(f.tonnageUnit || 'kg');
+    const updTotal = () => {
+      if (!(f.lines || []).length) { totalHint.textContent = ''; return; }
+      const tot = lineQty({ qty: f.tonnage }) + (f.lines || []).reduce((a, l) => a + lineQty(l), 0);
+      totalHint.textContent = 'Toplam: ' + fmtNum(Math.round(tot * 1000) / 1000) + ' ' + unitTxt();
+    };
+    if ((f.lines || []).length) {
+      linesBox.appendChild(h('div', { style: { fontSize: '12px', color: 'var(--inkSoft)', marginBottom: '6px' } }, 'Her satır ayrı fiyatlanır. Yukarıdaki ilk satırın adını yazabilirsin:'));
+      linesBox.appendChild(inputEl({ type: 'text', value: f.lineName || '', placeholder: '1. satır adı (örn. Korkuluk)', style: { marginBottom: '8px' }, oninput: (e) => (f.lineName = e.target.value.toLocaleUpperCase('tr-TR')) }));
+    }
+    (f.lines || []).forEach((l, i) => {
+      const row = h('div', { style: { display: 'flex', gap: '6px', marginBottom: '8px', alignItems: 'center' } });
+      row.appendChild(inputEl({ type: 'text', value: l.name || '', placeholder: (i + 2) + '. satır adı (örn. Çelik)', style: { flex: '1.3', minWidth: '0' }, oninput: (e) => (l.name = e.target.value.toLocaleUpperCase('tr-TR')) }));
+      row.appendChild(inputEl({ type: 'number', inputMode: 'decimal', step: '0.01', value: l.qty || '', placeholder: 'Miktar', style: { flex: '1', minWidth: '0' }, oninput: (e) => { l.qty = e.target.value; updTotal(); } }));
+      row.appendChild(h('span', { style: { fontSize: '12.5px', color: 'var(--inkSoft)', flex: '0 0 auto' } }, unitTxt()));
+      row.appendChild(h('button', { type: 'button', title: 'Satırı sil', onclick: () => { f.lines.splice(i, 1); drawLines(); }, style: { flex: '0 0 auto', width: '34px', height: '34px', border: 'none', borderRadius: '50%', background: 'var(--paper2)', color: 'var(--stamp)', fontWeight: '800', cursor: 'pointer' } }, '✕'));
+      linesBox.appendChild(row);
+    });
+    updTotal();
+    linesBox.appendChild(totalHint);
+    linesBox.appendChild(btn([ic('plus', 14), ' Yeni satır ekle'], { type: 'button', onclick: () => { f.lines = f.lines || []; f.lines.push({ name: '', qty: '', price: '' }); drawLines(); }, style: { marginTop: '8px', fontSize: '13px', padding: '9px 14px' } }, 'var(--paper2)', 'var(--ink)'));
+  }
+  qtyWrap.firstChild.addEventListener('input', () => { const t = totalHint; if ((f.lines || []).length) { const tot = lineQty({ qty: f.tonnage }) + f.lines.reduce((a, l) => a + lineQty(l), 0); t.textContent = 'Toplam: ' + fmtNum(Math.round(tot * 1000) / 1000) + ' ' + unitLabel(f.tonnageUnit || 'kg'); } });
+  unitSel.addEventListener('change', () => drawLines());
+  qtyField.appendChild(qtyWrap); qtyField.appendChild(linesBox); drawLines();
+  container.appendChild(field([ic('package', 13), ' Malzeme Miktarı'], qtyField));
 
   container.appendChild(field([ic('palette', 13), ' Boya Detayları'], h('textarea', { className: 'input', rows: 3, style: { fontFamily: "'Inter',sans-serif", resize: 'vertical' }, oninput: (e) => (f.paintDetails = e.target.value.toLocaleUpperCase('tr-TR')) }, f.paintDetails)));
 
@@ -3423,9 +3592,10 @@ function renderDetailView() {
   infoBox.appendChild(row('Şoför Telefonu', s.driverPhone || '—'));
   infoBox.appendChild(row('Şoför TC', s.driverTC || '—'));
   infoBox.appendChild(row('Malzeme Miktarı', s.tonnage ? (s.tonnage + ' ' + unitLabel(s.tonnageUnit)) : '—'));
+  if (hasLines(s)) s.lines.forEach((l) => infoBox.appendChild(row('  · ' + (l.name || 'Kalem'), fmtNum(lineQty(l)) + ' ' + unitLabel(s.tonnageUnit) + (linePriceNum(l) !== null ? ' × ' + formatMoney(linePriceNum(l)) : ''))));
   infoBox.appendChild(row('Boya Detayları', s.paintDetails || '—'));
   if (hasUnitPrice(s)) {
-    infoBox.appendChild(row('Birim Fiyat', formatMoney(parseFloat(s.unitPrice)) + ' / ' + unitLabel(s.tonnageUnit)));
+    infoBox.appendChild(row(hasLines(s) ? 'Ort. Birim Fiyat' : 'Birim Fiyat', formatMoney(parseFloat(s.unitPrice)) + ' / ' + unitLabel(s.tonnageUnit)));
     const amt = costAmount(s);
     if (amt !== null) infoBox.appendChild(row('Tutar', formatMoney(amt)));
     if (s.paintCost !== undefined && s.paintCost !== null && s.paintCost !== '' && !isNaN(parseFloat(s.paintCost))) {
@@ -3660,6 +3830,8 @@ function renderExitConfirmModal() {
 /* ============================== back-button handling ============================== */
 function handleBackIntent() {
   if (state.locked) return false;
+  if (state.pendingMerge) { state.pendingMerge = null; render(); return true; }
+  if (state.mergeMode) { state.mergeMode = false; state.mergeSel = []; render(); return true; }
   if (state.pendingPurge) { state.pendingPurge = null; render(); return true; }
   if (state.pendingQuoteDelete) { state.pendingQuoteDelete = null; render(); return true; }
   if (state.uiExpanded.backup) { state.uiExpanded.backup = false; render(); return true; }
@@ -3710,7 +3882,23 @@ function filteredForCost() {
     return true;
   });
 }
+/* ---- Kalemler: aynı araçta farklı fiyatlı malzeme (örn. Korkuluk 17 ₺, Çelik 8,5 ₺). Toplam miktar s.tonnage'da, birim fiyat = ağırlıklı ortalama ---- */
+function hasLines(s) { return !!s && Array.isArray(s.lines) && s.lines.length > 1; }
+function lineQty(l) { const q = parseFloat(String(l.qty).replace(',', '.')); return isNaN(q) ? 0 : q; }
+function linePriceNum(l) { const p = parseFloat(String(l.price).replace(',', '.')); return (l.price === '' || l.price == null || isNaN(p)) ? null : p; }
+function linesTotalQty(lines) { return Math.round(lines.reduce((a, l) => a + lineQty(l), 0) * 1000) / 1000; }
+function linesAvgPrice(lines) {
+  let q = 0, t = 0;
+  for (const l of lines) { const qq = lineQty(l); if (qq <= 0) continue; const p = linePriceNum(l); if (p === null) return ''; q += qq; t += qq * p; }
+  return q > 0 ? Math.round((t / q) * 1000000) / 1000000 : '';
+}
+function linesText(s) { return s.lines.map((l) => (l.name || 'Kalem') + ' ' + fmtNum(lineQty(l)) + ' ' + unitLabel(s.tonnageUnit) + (linePriceNum(l) !== null ? ' × ' + formatMoney(linePriceNum(l)) : '')).join(' · '); }
 function costAmount(s) {
+  if (hasLines(s)) {
+    let t = 0;
+    for (const l of s.lines) { const q = lineQty(l); if (q <= 0) continue; const p = linePriceNum(l); if (p === null) return null; t += q * p; }
+    return t;
+  }
   const qty = parseFloat(s.tonnage), price = parseFloat(s.unitPrice);
   if (isNaN(qty) || isNaN(price)) return null;
   return qty * price;
@@ -4156,7 +4344,8 @@ function renderCostView() {
   const searchWrap = h('div', { style: { position: 'relative', flex: '1' } });
   searchWrap.appendChild(h('span', { style: { position: 'absolute', left: '10px', top: '12px', color: 'var(--inkSoft)' } }, [ic('search', 15)]));
   const debouncedCostSearch = debounce(() => { state.costPage = 1; rerenderCostResults(); }, 180);
-  searchWrap.appendChild(inputEl({ value: state.costQuery, placeholder: 'Firma ara', style: { paddingLeft: '30px', fontSize: '13.5px' }, oninput: (e) => { state.costQuery = e.target.value; debouncedCostSearch(); } }));
+  const costQ = inputEl({ value: state.costQuery, placeholder: 'Firma ara', style: { paddingLeft: '30px', fontSize: '13.5px' }, oninput: (e) => { state.costQuery = e.target.value; debouncedCostSearch(); } });
+  searchWrap.appendChild(costQ); searchWrap.appendChild(searchClear(costQ, () => { state.costQuery = ''; state.costPage = 1; rerenderCostResults(); }));
   searchRow.appendChild(searchWrap);
   searchRow.appendChild(btn([ic('search', 14), ' Filtrele' + (costActive ? ' (' + costActive + ')' : ''), h('span', { style: { marginLeft: '4px', fontSize: '10px' } }, state.uiExpanded.costFilters ? '▲' : '▼')], {
     onclick: () => { state.uiExpanded.costFilters = !state.uiExpanded.costFilters; render(); },
@@ -4333,6 +4522,10 @@ function renderCostEditModal() {
   ));
 
   s._vatMode = s._vatMode || 'excl';
+  const multi = hasLines(s);
+  if (multi && !s._linePrices) s._linePrices = s.lines.map((l) => (linePriceNum(l) === null ? '' : String(linePriceNum(l))));
+  const lineInps = [];
+  const exclOf = (raw) => { const v = parseFloat(String(raw).replace(',', '.')); if (isNaN(v)) return NaN; return s._vatMode === 'incl' ? v / (1 + getVatRate() / 100) : v; };
   function priceExcl() { const v = parseFloat(s._unitPriceInput); if (isNaN(v)) return NaN; return s._vatMode === 'incl' ? v / (1 + getVatRate() / 100) : v; }
   const priceInp = inputEl({ type: 'number', inputMode: 'decimal', step: '0.01', value: s._unitPriceInput, oninput: (e) => { s._unitPriceInput = e.target.value; updatePreview(); } });
   const modeRow = h('div', { style: { display: 'flex', background: 'var(--paper2)', borderRadius: '10px', padding: '3px', marginBottom: '8px' } });
@@ -4343,6 +4536,10 @@ function renderCostEditModal() {
       type: 'button',
       onclick: () => {
         if (s._vatMode === v) return;
+        if (multi) {
+          lineInps.forEach((inp, i) => { const c = parseFloat(inp.value); if (!isNaN(c)) { const cv = v === 'incl' ? c * (1 + getVatRate() / 100) : c / (1 + getVatRate() / 100); inp.value = String(Math.round(cv * 10000) / 10000); s._linePrices[i] = inp.value; } });
+          s._vatMode = v; drawMode(); updatePreview(); return;
+        }
         const cur = parseFloat(priceInp.value);
         if (!isNaN(cur)) { const conv = v === 'incl' ? cur * (1 + getVatRate() / 100) : cur / (1 + getVatRate() / 100); priceInp.value = String(Math.round(conv * 10000) / 10000); s._unitPriceInput = priceInp.value; }
         s._vatMode = v; drawMode(); updatePreview();
@@ -4351,7 +4548,21 @@ function renderCostEditModal() {
     }, l)));
   }
   drawMode();
-  box.appendChild(h('div', { className: 'field' }, [h('div', { className: 'label' }, 'Birim Fiyat (₺)'), modeRow, priceInp, priceHint]));
+  if (multi) {
+    const fld = h('div', { className: 'field' }, [h('div', { className: 'label' }, 'Birim Fiyatlar (₺) — her satır ayrı'), modeRow]);
+    s.lines.forEach((l, i) => {
+      const inp = inputEl({ type: 'number', inputMode: 'decimal', step: '0.01', value: s._linePrices[i], placeholder: 'Birim fiyat', style: { flex: '1', minWidth: '0' }, oninput: (e) => { s._linePrices[i] = e.target.value; updatePreview(); } });
+      lineInps.push(inp);
+      fld.appendChild(h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' } }, [
+        h('div', { style: { flex: '1.2', minWidth: '0', fontSize: '13px', fontWeight: '700' } }, [(l.name || ('Satır ' + (i + 1))), h('div', { style: { fontWeight: '500', fontSize: '11.5px', color: 'var(--inkSoft)' } }, fmtNum(lineQty(l)) + ' ' + unitLabel(s.tonnageUnit))]),
+        inp,
+      ]));
+    });
+    fld.appendChild(priceHint);
+    box.appendChild(fld);
+  } else {
+    box.appendChild(h('div', { className: 'field' }, [h('div', { className: 'label' }, 'Birim Fiyat (₺)'), modeRow, priceInp, priceHint]));
+  }
 
   const priceHistory = state.shipments
     .filter((x) => x.id !== s.id && x.company === s.company && x.unitPrice !== undefined && x.unitPrice !== '' && !isNaN(parseFloat(x.unitPrice)))
@@ -4395,12 +4606,13 @@ function renderCostEditModal() {
   box.appendChild(previewBox);
   function updatePreview() {
     const qty = parseFloat(s.tonnage), price = priceExcl(), paintCost = parseFloat(s._paintCostInput);
-    const gross = (!isNaN(qty) && !isNaN(price)) ? qty * price : null;
+    let gross = (!isNaN(qty) && !isNaN(price)) ? qty * price : null;
+    if (multi) { gross = 0; for (let i = 0; i < s.lines.length; i++) { const q = lineQty(s.lines[i]); if (q <= 0) continue; const pe = exclOf(s._linePrices[i]); if (isNaN(pe)) { gross = null; break; } gross += q * pe; } }
     grossValue.textContent = gross !== null ? formatMoney(gross) : '—';
     netValue.textContent = gross !== null ? formatMoney(gross - (isNaN(paintCost) ? 0 : paintCost)) : '—';
     vatValue.textContent = gross !== null ? formatMoney(vatAmount(gross)) : '—';
     inclValue.textContent = gross !== null ? formatMoney(withVat(gross)) : '—';
-    priceHint.textContent = !isNaN(price) ? ('Hariç ' + formatMoney(price) + ' · Dahil ' + formatMoney(withVat(price))) : '';
+    priceHint.textContent = multi ? '' : (!isNaN(price) ? ('Hariç ' + formatMoney(price) + ' · Dahil ' + formatMoney(withVat(price))) : '');
   }
   updatePreview();
 
@@ -4414,8 +4626,13 @@ function renderCostEditModal() {
       const paintCost = s._paintCostInput.trim();
       const idx = state.shipments.findIndex((x) => x.id === s.id);
       if (idx === -1) { state.pendingCostEdit = null; render(); return; }
-      const updated = Object.assign({}, state.shipments[idx], {
-        unitPrice: price === '' ? '' : parseFloat(price),
+      let newLines = null, avg = null;
+      if (multi) {
+        newLines = s.lines.map((l, i) => { const pe = exclOf(s._linePrices[i]); return { name: l.name || '', qty: lineQty(l), price: isNaN(pe) ? '' : Math.round(pe * 10000) / 10000 }; });
+        avg = linesAvgPrice(newLines);
+      }
+      const updated = Object.assign({}, state.shipments[idx], multi ? { lines: newLines } : {}, {
+        unitPrice: multi ? avg : (price === '' ? '' : parseFloat(price)),
         paintCost: paintCost === '' ? '' : parseFloat(paintCost),
         astarUsed: s._astarInput.trim(), topcoatUsed: s._sonkatInput.trim(),
         thinnerUsed: s._thinnerInput.trim(), ralCode: s._ralInput.trim(),
@@ -4890,7 +5107,8 @@ function renderPriceReportView() {
   const searchRow = h('div', { style: { display: 'flex', gap: '8px', marginBottom: '12px' } });
   const sw = h('div', { style: { position: 'relative', flex: '1' } });
   sw.appendChild(h('span', { style: { position: 'absolute', left: '10px', top: '12px', color: 'var(--inkSoft)' } }, [ic('search', 15)]));
-  sw.appendChild(inputEl({ value: state.priceQuery, placeholder: 'Firma veya boya detayı ara', style: { paddingLeft: '30px', fontSize: '13.5px' }, oninput: (e) => { state.priceQuery = e.target.value; rerenderPriceReport(); } }));
+  const priceQ = inputEl({ value: state.priceQuery, placeholder: 'Firma veya boya detayı ara', style: { paddingLeft: '30px', fontSize: '13.5px' }, oninput: (e) => { state.priceQuery = e.target.value; rerenderPriceReport(); } });
+  sw.appendChild(priceQ); sw.appendChild(searchClear(priceQ, () => { state.priceQuery = ''; rerenderPriceReport(); }));
   searchRow.appendChild(sw);
   searchRow.appendChild(btn([ic('sheet', 15), ' Excel'], { onclick: exportPriceReportExcel, style: { padding: '0 12px', fontSize: '13px' } }, 'var(--signed)', '#fff'));
   searchRow.appendChild(btn([ic('filedown', 15), ' PDF'], { onclick: exportPriceReportPDF, style: { padding: '0 12px', fontSize: '13px' } }, 'var(--primary)', 'var(--on-primary)'));
@@ -5208,6 +5426,8 @@ function render() {
   if (state.pendingExitConfirm) app.appendChild(renderExitConfirmModal());
   if (state.showPasteRestore) app.appendChild(renderPasteRestoreModal());
   if (state.pendingCostEdit) app.appendChild(renderCostEditModal());
+  if (state.pendingMerge) app.appendChild(renderMergeModal());
+  if (state.mergeMode && state.view === 'list') app.appendChild(renderMergeBar());
   if (state.uiExpanded.backup) app.appendChild(renderBackupMenu());
   if (state.assistantOpen) app.appendChild(renderAssistantModal());
   if (state.shortcutsOpen) app.appendChild(renderShortcutsModal());
@@ -5217,7 +5437,7 @@ function render() {
 }
 /* ============================== işlem geçmişi + eski haline döndürme ============================== */
 const LOG_KEY = 'sevkiyat_islem_gecmisi', LOG_MAX = 300;
-const LOG_LABELS = { company: 'Firma', date: 'Tarih', plate: 'Plaka', driver: 'Şoför', driverPhone: 'Şoför tel', driverTC: 'Şoför TC', paintDetails: 'Boya detayı', tonnage: 'Miktar', tonnageUnit: 'Birim', unitPrice: 'Birim fiyat', invoiced: 'Fatura', paintCost: 'Boya maliyeti', astarUsed: 'Astar', topcoatUsed: 'Son kat', thinnerUsed: 'Tiner', ralCode: 'RAL', work: 'İş', paintThickness: 'Kalınlık', price: 'Fiyat', status: 'Durum', notes: 'Not' };
+const LOG_LABELS = { company: 'Firma', date: 'Tarih', plate: 'Plaka', driver: 'Şoför', driverPhone: 'Şoför tel', driverTC: 'Şoför TC', paintDetails: 'Boya detayı', tonnage: 'Miktar', tonnageUnit: 'Birim', unitPrice: 'Birim fiyat', invoiced: 'Fatura', lines: 'Kalemler', paintCost: 'Boya maliyeti', astarUsed: 'Astar', topcoatUsed: 'Son kat', thinnerUsed: 'Tiner', ralCode: 'RAL', work: 'İş', paintThickness: 'Kalınlık', price: 'Fiyat', status: 'Durum', notes: 'Not' };
 const LOG_SKIP = { waTime: 1, updatedAt: 1, createdAt: 1, _searchIdx: 1, photos: 1, signature: 1, media: 1, deletedAt: 1, id: 1, seq: 1 };
 const _logShadow = new Map();
 let _logNote = '';
@@ -5245,7 +5465,7 @@ function logRecordChange(rec) {
   _logShadow.set(rec.id, now);
   const arr = logRead(); arr.push(e); logWrite(arr);
 }
-const LOG_COST_KEYS = ['unitPrice', 'paintCost', 'astarUsed', 'topcoatUsed', 'thinnerUsed', 'ralCode', 'invoiced'];
+const LOG_COST_KEYS = ['lines', 'unitPrice', 'paintCost', 'astarUsed', 'topcoatUsed', 'thinnerUsed', 'ralCode', 'invoiced'];
 function logQuoteChange(rec, old, deleted) {
   const e = { t: Date.now(), k: 'q', id: rec.id, co: rec.company || '', seq: 0 };
   if (deleted) { e.a = 'sil'; e.d = 'Teklif silindi' + (rec.price ? ' · ' + rec.price : ''); e.snap = rec; }
