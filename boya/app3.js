@@ -38,7 +38,7 @@ function projeTab(){
 function projList(list){
  return list.map(p=>{const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),k=+p.price>0&&c>0?(p.price-c)/p.price*100:null;
   return `<div class="card ${p.status==='bitti'?'done':''}">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.status==='bitti'?`<span class="tag ok">Finallendi</span>`:en.length?`<span class="tag y">${en.length} kayıt</span>`:''}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${p.type?`<span class="tag">${esc(p.type)}</span>`:''}${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.status==='bitti'?`<span class="tag ok">Finallendi</span>`:en.length?`<span class="tag y">${en.length} kayıt</span>`:''}</div>
   <div class="mut xs" style="margin-top:6px">${[p.code,trDate(p.date),p.painter!=='all'?painterName(p.painter):'',pSub(p)].filter(Boolean).map(esc).join(' · ')}</div>
   <div class="acts"><button class="gh" data-act="editproj" data-id="${esc(p.id)}">Düzenle</button>${en.length?`<button class="gh" data-act="seeproj" data-id="${esc(p.id)}">Kayıtlar</button>`:''}<button class="gh" data-act="adminentry" data-id="${esc(p.id)}">+ Kayıt</button><button class="gh" data-act="toggleproj" data-id="${esc(p.id)}">${p.status==='bitti'?'Tekrar aç':'Boyası finallendi'}</button><button class="dng" data-act="delp" data-id="${esc(p.id)}">${armed==='p'+p.id?'Kayıtlarıyla silinsin mi? Tekrar dokun':'Sil'}</button></div></div></div>`}).join('')||'<div class="empty">Bu filtrede proje yok.</div>';
 }

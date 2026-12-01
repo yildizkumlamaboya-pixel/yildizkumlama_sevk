@@ -28,7 +28,7 @@ function maliyetTab(){
  ${d.byC.length?`<h3>Müşteriye göre</h3>${bars(d.byC,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  <h3>Proje bazında</h3>
  ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk / tip</th><th>Malzeme (dönem)</th><th class="n">Mikron</th><th class="n">Dönem maliyeti</th><th class="n">Toplam maliyet</th></tr></thead><tbody>
- ${d.prow.map(r=>`<tr><td><b>${esc(pTitle(r.p))}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(pSub(r.p))}</span></td><td>${esc(r.p.ral)}<br><span class="mut">${esc(r.p.type)}</span></td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
+ ${d.prow.map(r=>`<tr><td><b>${esc(pTitle(r.p))}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(pSub(r.p))}</span></td><td>${esc(r.p.ral)}${r.p.type?`<br><span class="mut">${esc(r.p.type)}</span>`:''}</td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
  </tbody></table><p class="mut xs">Toplam maliyet projenin tüm kayıtlarıyla hesaplanır; işçilik, kumlama ve genel gider dahil değildir.</p>`:'<div class="empty">Bu dönemde kayıt yok.</div>'}
  <div class="row" style="margin-top:14px"><button class="gh" data-act="csv">Tabloyu kopyala (Excel'e yapıştır)</button></div><div id="csvbox"></div>`;
 }

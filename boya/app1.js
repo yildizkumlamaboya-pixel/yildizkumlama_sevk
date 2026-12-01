@@ -4,13 +4,14 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='4.9';
+const VERSION='5.0';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
 const STAGES=['Astar','Antipas','Ara kat','Son kat','Rötuş'];
 const EXPECT={'Epoksi':['Astar','Son kat'],'Poliüretan':['Astar','Son kat'],'Astar + son kat':['Astar','Son kat'],'Antipas':['Astar'],'Yaş boya':['Son kat']};
 const SCOPES=[['tam','Tamamını'],['tek','Tek yüzünü'],['kismi','Bir kısmını']];
+const expOf=p=>EXPECT[p&&p.type]||['Astar','Son kat'];
 const PICK_STAGES=['Astar','Ara kat','Son kat'],PICK_SCOPES=['tam','tek'];
 const scopeName=k=>({tam:'tamamı',tek:'tek yüz',kismi:'bir kısmı'})[k]||'';
 const genToken=()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('')}catch(e){return uid()+uid()}};
@@ -272,10 +273,10 @@ const projCost=pid=>entriesOf(pid).reduce((s,e)=>s+entryCost(e),0);
 function stockOf(k){let q=0;rows('purchases').forEach(p=>{if(p.matId===k)q+=+p.qty||0});rows('entries').forEach(e=>q-=+(e.items||{})[k]||0);return q}
 const isLow=m=>+m.min>0&&rows('purchases').some(p=>p.matId===m.id)&&stockOf(m.id)<=+m.min;
 function stageState(pid,draft){const o={};const add=e=>{if(!e.stage)return;const x=o[e.stage]=o[e.stage]||{tam:false,tek:0,n:0};x.n++;if(e.scope==='tam')x.tam=true;if(e.scope==='tek')x.tek++};entriesOf(pid).filter(e=>!draft||e.id!==draft.id).forEach(add);if(draft)add(draft);Object.values(o).forEach(x=>x.done=x.tam||x.tek>=2);return o}
-function stageList(p){const st=stageState(p.id);return[...new Set([...(EXPECT[p.type]||[]),...Object.keys(st)])].sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b)).map(k=>({k,s:st[k]}))}
+function stageList(p){const st=stageState(p.id);return[...new Set([...expOf(p),...Object.keys(st)])].sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b)).map(k=>({k,s:st[k]}))}
 const stageTags=p=>stageList(p).map(({k,s})=>s?(s.done?`<span class="tag ok">✓ ${k}</span>`:`<span class="tag y">${k}${s.tek?' · tek yüz bitti':' · devam ediyor'}</span>`):`<span class="tag">○ ${k}</span>`).join('');
-function missingStages(p,draft){const st=stageState(p.id,draft);return(EXPECT[p.type]||[]).filter(k=>!st[k]?.done)}
-function defaultStage(p){if(!p)return'';const st=stageState(p.id);return(EXPECT[p.type]||[]).find(k=>!st[k]?.done)||(EXPECT[p.type]||['Son kat']).slice(-1)[0]}
+function missingStages(p,draft){const st=stageState(p.id,draft);return expOf(p).filter(k=>!st[k]?.done)}
+function defaultStage(p){if(!p)return'';const st=stageState(p.id);return expOf(p).find(k=>!st[k]?.done)||expOf(p).slice(-1)[0]}
 const pendingCount=()=>rows('entries').filter(e=>e.status!=='onay').length;
 function inRange(d){const r=range();return d>=r[0]&&d<=r[1]}
 function range(){const t=today();if(period==='bugun')return[t,t];if(period==='hafta')return[ago(6),t];if(period==='ay')return[t.slice(0,8)+'01',t];if(period==='gecenay'){const d=new Date();d.setDate(1);d.setDate(0);const e=ds(d);return[e.slice(0,8)+'01',e]}if(period==='ozel')return[cFrom||'0000',cTo||'9999'];return['0000','9999']}
