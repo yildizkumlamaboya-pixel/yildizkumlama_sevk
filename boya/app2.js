@@ -1,6 +1,10 @@
 /* ================= çizim ================= */
+let lastModalRef=null;
 function render(){
  const a=$('#app');
+ /* yeniden çizimde kaydırma yeri korunsun (malzeme seçince en üste atmasın) */
+ const om=a.querySelector('.modal'),mTop=om&&modal&&modal===lastModalRef?om.scrollTop:null,wY=scrollY;
+ const hs=[...a.querySelectorAll('.scroll')].map(x=>x.scrollLeft);
  if(!ses)a.innerHTML=loginView();
  else if(ses.role==='admin')a.innerHTML=adminView();
  else a.innerHTML=painterView();
@@ -8,6 +12,10 @@ function render(){
  if(confirmBox)a.insertAdjacentHTML('beforeend',confirmView());
  if(exitAsk)a.insertAdjacentHTML('beforeend',`<div class="cover" role="alertdialog" aria-label="Çıkış onayı"><div class="cbox"><h2 style="margin:4px 0 6px">Çıkmak istediğine emin misin?</h2><p class="mut" style="margin:0 0 14px">Girdiğin bilgiler kayıtlı; tekrar açınca kaldığın yerden devam edersin.</p><button class="pri w100" data-act="exitno">Hayır, devam et</button><button class="gh w100" style="margin-top:8px" data-act="exityes">Evet, çık</button></div></div>`);
  Sync.paint();hydrate(a);
+ const nm=a.querySelector('.modal');if(nm&&mTop!=null)nm.scrollTop=mTop;
+ lastModalRef=modal;
+ if(scrollY!==wY)scrollTo(0,wY);
+ a.querySelectorAll('.scroll').forEach((x,i)=>{if(hs[i])x.scrollLeft=hs[i]});
 }
 const syncBtn=()=>`<button class="sync" id="syncdot" data-act="syncnow" title="Eşitle"><i></i><span></span></button>`;
 function topBar(title,sub,out=true){return `<header class="top"><div class="in">${LOGO}<div><b>${esc(title)}</b><small>${esc(sub||cfg().company)}</small></div><div class="sp"></div>${syncBtn()}${out?'<button data-act="logout">Çıkış</button>':''}</div></header>`}
