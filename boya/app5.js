@@ -46,7 +46,7 @@ function closeModal(force){if(modal&&modal.dirty&&!force){armed='close';render()
 app.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;
  const act=b.dataset.act,id=b.dataset.id;touchAdmin();
- const keepArm=['newtoken','delp','dele','delpa','delbuy','clearsample','loadsample','close','unarm','forceclose'];
+ const keepArm=['delmat','newtoken','delp','dele','delpa','delbuy','clearsample','loadsample','close','unarm','forceclose'];
  if(!keepArm.includes(act)&&armed!=='close')armed=null;
  switch(act){
   case 'lr':loginRole=b.dataset.v;loginPick=null;render();break;
@@ -101,6 +101,7 @@ app.addEventListener('click',async ev=>{
   case 'editpa':{const p=byId('painters',id);if(p){modal={kind:'painter',d:{...p},dirty:false};render()}break}
   case 'copylink':{const p=byId('painters',id);const L=p&&linkFor(p);if(!L)break;const box=document.getElementById('lk-'+id);const fall=()=>{box.innerHTML='<input readonly style="margin-top:8px">';const i=box.firstChild;i.value=L;i.select()};try{navigator.clipboard.writeText(L).then(()=>toast('Link kopyalandı'),fall)}catch(e){fall()}break}
   case 'newtoken':if(armed==='t'+id){const p=byId('painters',id);if(p){p.token=genToken();put('painters',p);toast('Yeni link oluştu, eskisi geçersiz')}armed=null}else armed='t'+id;render();break;
+  case 'delmat':if(armed==='m'+id){if(mats().length<2){toast('En az bir malzeme kalmalı');armed=null}else{const m=matOf(id);del('materials',id);armed=null;toast((m?.name||'Malzeme')+' silindi')}}else armed='m'+id;render();break;
   case 'delpa':if(armed==='a'+id){del('painters',id);armed=null;toast('Boyacı silindi')}else armed='a'+id;render();break;
   case 'zoom':{const pid=b.dataset.pid,g=b.dataset.g;const v=await Photos.get(pid)||(g&&Sync.on()?await Sync.fetchPhoto(pid,g):null);if(!v)break;const z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="Fotoğraf">';z.firstChild.src=v;z.onclick=()=>z.remove();document.body.appendChild(z);break}
   case 'csv':{const t=csvText();const box=$('#csvbox');const fall=()=>{box.innerHTML='<p class="sm mut">Metni seçip kopyalayın:</p><textarea readonly></textarea>';const ta=box.querySelector('textarea');ta.value=t;ta.select()};

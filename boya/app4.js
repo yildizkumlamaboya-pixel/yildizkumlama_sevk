@@ -97,7 +97,7 @@ function boyaciTab(){
 function ayarTab(){
  const on=Sync.on()&&!!lsGet(AKEY),inf=Sync.info();
  return `<h2>Malzemeler</h2><p class="mut sm">Boyacının ekranında bu liste çıkar. Fiyatlar KDV hariç; değişiklik sadece yeni kayıtlara yansır.</p>
- <div class="list">${mats().map(m=>`<button class="li" data-act="editmat" data-id="${esc(m.id)}"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">${tl(m.price)} / ${esc(m.unit)} · adım ${QF.format(m.step)}${+m.min?` · kritik ${QF.format(m.min)}`:''}</span></span>${ic('chev')}</button>`).join('')}</div>
+ <div class="list">${mats().map(m=>{const n=rows('entries').filter(e=>+(e.items||{})[m.id]>0).length;return `<div class="li"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">${tl(m.price)} / ${esc(m.unit)} · adım ${QF.format(m.step)}${+m.min?` · kritik ${QF.format(m.min)}`:''}</span>${armed==='m'+m.id?`<br><span class="xs" style="color:var(--red);font-weight:700">${n?`${n} kayıtta kullanılmış; eski kayıtlar ve maliyetler değişmez, sadece listeden kalkar.`:'Malzeme listeden kalkacak.'} Silmek için tekrar dokunun.</span>`:''}</span><button class="gh" data-act="editmat" data-id="${esc(m.id)}">Düzenle</button><button class="dng" data-act="delmat" data-id="${esc(m.id)}">${armed==='m'+m.id?'Evet, sil':'Sil'}</button></div>`}).join('')||'<div class="li mut">Malzeme yok.</div>'}</div>
  <button class="gh w100" style="margin-top:8px" data-act="newmat">+ Malzeme ekle</button>
  <h2>Firma ve yönetici</h2>
  <div class="grid2"><label class="f">Firma adı<input data-cfg="company" value="${esc(cfg().company)}"></label><label class="f">Yönetici PIN<input data-cfg="adminPin" inputmode="numeric" maxlength="8" value="${esc(cfg().adminPin)}"></label></div>
