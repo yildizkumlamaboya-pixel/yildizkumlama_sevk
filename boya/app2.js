@@ -1,0 +1,146 @@
+/* ================= çizim ================= */
+function render(){
+ const a=$('#app');
+ if(!ses)a.innerHTML=loginView();
+ else if(ses.role==='admin')a.innerHTML=adminView();
+ else a.innerHTML=painterView();
+ if(modal)a.insertAdjacentHTML('beforeend',modalView());
+ if(confirmBox)a.insertAdjacentHTML('beforeend',confirmView());
+ Sync.paint();hydrate(a);
+}
+const syncBtn=()=>`<button class="sync" id="syncdot" data-act="syncnow" title="Eşitle"><i></i><span></span></button>`;
+function topBar(title,sub,out=true){return `<header class="top"><div class="in">${LOGO}<div><b>${esc(title)}</b><small>${esc(sub||cfg().company)}</small></div><div class="sp"></div>${syncBtn()}${out?'<button data-act="logout">Çıkış</button>':''}</div></header>`}
+
+function loginView(){
+ return `<div class="login">${LOGO.replace('class="logo"','class="logo" style="width:64px;height:64px;margin-bottom:18px"')}
+ <h1>Boya maliyet takibi</h1><div class="mut">${esc(cfg().company)}</div>
+ ${linkNote?`<div class="note">${esc(linkNote)}</div>`:''}
+ <form id="lf" style="margin-top:18px"><label class="f">Yönetici PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+ <button class="pri w100" style="margin-top:12px">Giriş yap</button></form>
+ <p class="mut sm" style="margin-top:16px">Boyacıysan, yöneticinin WhatsApp'tan gönderdiği <b>kişisel linke</b> dokun; şifre gerekmez.</p>
+ ${S.sample?'<p class="mut sm">Deneme sürümü — yönetici PIN: 1234</p>':''}
+ <p class="mut xs">Sürüm ${VERSION} · ${Sync.on()?'Bulut bağlı':'Sadece bu telefonda'}</p></div>`;
+}
+
+/* ---------- BOYACI ---------- */
+function painterView(){
+ const inf=Sync.info();
+ if(inf.authFail||!ses.id)return topBar('Boya kayıt','',false)+`<div class="wrap"><div class="empty" style="margin-top:24px;font-size:17px">${inf.authFail?'<b style="color:var(--red)">Bu link geçersiz veya iptal edilmiş.</b><br>Yöneticinden yeni link iste.':!Sync.on()?'Bağlantı bilgisi eksik.<br>WhatsApp\'taki linke tekrar dokun.':inf.state==='hata'?`Bağlanılamadı: ${esc(inf.lastErr)}<br><button class="pri" data-act="syncnow" style="margin-top:14px">Tekrar dene</button>`:inf.pulledOnce?'<b>Bu link geçersiz.</b><br>Yöneticinden yeni link iste.':'Bilgilerin yükleniyor…'}</div></div>`;
+ const me=ses.id,t=today();
+ const list=rows('projects').filter(p=>(p.painter==='all'||p.painter===me)&&p.date<=t&&p.status!=='bitti').sort((a,b)=>b.date.localeCompare(a.date));
+ const mineToday=rows('entries').filter(e=>e.painterId===me&&e.date===t).sort((a,b)=>b.time-a.time);
+ return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><h2>İşlerin · ${trDate(t)}</h2>
+ ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
+  return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${swatch(p.ral)}<div>
+  <div class="ttl">${esc(p.name)}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span><span class="tag">${esc(p.type)}</span>${p.customer?`<span class="tag">${esc(p.customer)}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
+  ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
+  <div class="meta">${stageTags(p)}</div>
+  <div class="meta">${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kaydın var · ${hm(Math.max(...mine.map(e=>e.time)))}</span>`:'<span class="tag y">Dokun → kaydet</span>'}</div>
+  <div class="acts"><button class="gh" data-act="finalproj" data-id="${esc(p.id)}">Boyası finallendi</button></div></div></div>`}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
+ ${mineToday.length?`<h2>Bugün gönderdiklerin</h2>${mineToday.map(e=>entryCard(e,'painter')).join('')}`:''}
+ <p class="mut sm">Projeye dokun → fotoğraf çek → kullandığın malzemeyi + / − ile gir → Gönder.</p></div>`;
+}
+
+function entryCard(e,mode){
+ const p=projOf(e.projectId)||{};const ph=(e.photos||[])[0];
+ const canEdit=mode==='admin'||(e.status!=='onay'&&e.date===today());
+ return `<div class="card">${ph?`<div class="sw" data-act="zoom" data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" style="cursor:zoom-in"><img data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" alt="Fotoğraf"></div>`:swatch(p.ral)}
+ <div><div class="row between"><div class="ttl">${esc(p.name||'Silinmiş proje')}</div>${mode==='admin'?`<span class="cost">${tl(entryCost(e))}</span>`:''}</div>
+ <div class="meta"><span class="tag k">${esc(p.ral||'')}</span>${mode==='admin'?`<span class="tag">${esc(painterName(e.painterId))}</span>`:''}<span class="tag">${trDate(e.date)} ${hm(e.time)}</span>${(e.photos||[]).length>1?`<span class="tag">${e.photos.length} foto</span>`:''}${e.status==='onay'?'<span class="tag ok">Onaylı</span>':'<span class="tag y">Onay bekliyor</span>'}</div>
+ ${e.stage?`<div class="meta"><span class="tag y">${esc(e.stage)}${e.scope?' · '+scopeName(e.scope):''}</span></div>`:''}
+ <div style="margin-top:6px">${esc(itemsText(e.items))}</div>${e.note?`<div class="sm mut">Not: ${esc(e.note)}</div>`:''}
+ <div class="acts">${mode==='admin'&&e.status!=='onay'?`<button class="blk" data-act="approve" data-id="${esc(e.id)}">Onayla</button>`:''}${canEdit?`<button class="gh" data-act="editentry" data-id="${esc(e.id)}">Düzelt</button><button class="dng" data-act="dele" data-id="${esc(e.id)}">${armed==='e'+e.id?'Silmek için tekrar dokun':'Sil'}</button>`:''}</div></div></div>`;
+}
+
+/* ---------- MODALLAR ---------- */
+function modalView(){
+ const m=modal;let title='',body='',foot='';
+ if(m.kind==='entry'){
+  const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
+  const order=mats().slice().sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
+  title=p.name;
+  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${p.customer?' · '+esc(p.customer):''}</span><b>${esc(p.ral)}</b></div>
+  ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
+  ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
+  <div class="meta" style="margin-bottom:4px"><span class="mut sm" style="align-self:center">Durum:</span>${stageTags(p)}</div>
+  <h3>1. Hangi aşamayı yaptın?</h3>
+  <div class="chips" id="stagechips">${STAGES.map(x=>`<button data-act="setstage" data-v="${x}" class="${d.stage===x?'on':''}">${x}</button>`).join('')}</div>
+  <div class="chips">${SCOPES.map(([k,n])=>`<button data-act="setscope" data-v="${k}" class="${d.scope===k?'on':''}">${n} boyadım</button>`).join('')}</div>
+  <h3>2. Fotoğraf ${d.photos.length?`(${d.photos.length}/4)`:''}</h3>
+  <div class="photos">${d.photos.map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((d.drive||{})[pid]||'')}" alt="Fotoğraf ${i+1}"><button data-act="rmphoto" data-i="${i}">Kaldır</button></div>`).join('')}
+  ${d.photos.length<4?`<label class="add ${d.photos.length?'':'big'}" for="ph" tabindex="0">${ic('cam')}${d.photos.length?'Bir foto daha':'Fotoğraf çekmek için dokun'}</label>`:''}</div>
+  <input id="ph" type="file" accept="image/*" capture="environment" hidden>
+  <h3>3. Kullanılan malzeme</h3>
+  ${order.map(x=>{const q=+d.items[x.id]||0;return `<div class="step ${q?'has':''}" id="st-${esc(x.id)}"><div><b>${esc(x.name)}</b><small>${esc(x.unit)} · adım ${QF.format(x.step||0.5)}</small></div>
+   <button data-act="dec" data-k="${esc(x.id)}" aria-label="${esc(x.name)} azalt">−</button><div class="q" id="q-${esc(x.id)}">${QF.format(q)}</div><button data-act="inc" data-k="${esc(x.id)}" aria-label="${esc(x.name)} artır">+</button></div>`}).join('')}
+  <label class="f">Not (isteğe bağlı)<input data-f="note" value="${esc(d.note)}" placeholder="Fire, rötuş, kat sayısı…"></label>
+  ${p.status!=='bitti'?`<label class="chk finalbox"><input type="checkbox" data-f="finalize" ${d.finalize?'checked':''}> <span>Boyası finallendi<br><span class="sm mut" style="font-weight:400">İş tamamen bitti, proje listeden kalksın</span></span></label>`:''}`;
+  foot=`<button class="pri" data-act="saveentry">${d.id?'Kaydet':'Gönder'}</button>`;
+ }
+ if(m.kind==='project'){
+  const p=m.d;title=p.id?'Projeyi düzenle':'Yeni proje';
+  const custs=[...new Set(rows('projects').map(x=>x.customer).filter(Boolean))];
+  body=`<form id="pf"><div class="grid2">
+  <label class="f">Tarih<input type="date" name="date" value="${esc(p.date)}" required></label>
+  <label class="f">Boyacı<select name="painter"><option value="all">Tüm boyacılar</option>${rows('painters').map(x=>`<option value="${esc(x.id)}" ${p.painter===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+  <label class="f">Proje / iş adı *<input name="name" required value="${esc(p.name)}" placeholder="ör. Çelik kiriş — 12 adet"></label>
+  <div class="grid2"><label class="f">Müşteri<input name="customer" list="custs" value="${esc(p.customer)}"></label>
+  <label class="f">Renk kodu *<input name="ral" required list="rals" value="${esc(p.ral)}" placeholder="RAL 7016"></label>
+  <label class="f">Boya tipi<select name="type">${TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
+  <label class="f">Alan (m²)<input name="area" inputmode="decimal" value="${p.area||''}"></label>
+  <label class="f">Adet<input name="qty" inputmode="numeric" value="${p.qty||''}"></label>
+  <label class="f">Ağırlık (kg)<input name="kg" inputmode="decimal" value="${p.kg||''}"></label>
+  <label class="f">Satış / fatura tutarı (₺, KDV hariç)<input name="price" inputmode="decimal" value="${p.price||''}"></label>
+  <label class="f">Durum<select name="status"><option value="acik" ${p.status!=='bitti'?'selected':''}>Açık</option><option value="bitti" ${p.status==='bitti'?'selected':''}>Bitti</option></select></label></div>
+  <label class="f">Boyacıya not<input name="note" value="${esc(p.note)}"></label>
+  <datalist id="custs">${custs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <datalist id="rals">${Object.keys(RAL).map(k=>`<option value="RAL ${k}">`).join('')}</datalist>
+  ${p.code?`<p class="mut sm">Proje kodu: <b>${esc(p.code)}</b> — sevkiyat kaydına bu kod yazılınca iki program eşleşir.</p>`:''}
+  <button id="pfsub" hidden></button></form>`;
+  foot=`<button class="pri" data-act="submitpf">${p.id?'Kaydet':'Projeyi ekle'}</button>`;
+ }
+ if(m.kind==='purchase'){
+  const p=m.d;title=p.kind==='sayim'?'Sayım düzeltmesi':'Malzeme alışı';
+  body=`<form id="buyf"><div class="grid2"><label class="f">Tarih<input type="date" name="date" value="${esc(p.date)}" required></label>
+  <label class="f">Malzeme<select name="matId">${mats().map(x=>`<option value="${esc(x.id)}" ${p.matId===x.id?'selected':''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('')}</select></label>
+  ${p.kind==='sayim'?`<label class="f">Sayılan gerçek stok<input name="count" inputmode="decimal" required></label>`:`<label class="f">Miktar<input name="qty" inputmode="decimal" required value="${p.qty||''}"></label>
+  <label class="f">Birim fiyat (₺, KDV hariç)<input name="price" inputmode="decimal" required value="${p.price||''}"></label>
+  <label class="f">Tedarikçi<input name="supplier" list="sups" value="${esc(p.supplier)}"></label>`}
+  <label class="f">Not<input name="note" value="${esc(p.note)}"></label></div>
+  <datalist id="sups">${[...new Set(rows('purchases').map(x=>x.supplier).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  ${p.kind==='sayim'?'<p class="mut sm">Sistem stoku ile sayım farkı otomatik düzeltme kaydı olarak girilir.</p>':'<p class="mut sm">Alış girilince malzemenin birim fiyatı, eldeki stokla ağırlıklı ortalama alınarak güncellenir.</p>'}
+  <button hidden></button></form>`;
+  foot=`<button class="pri" data-act="submitbuy">Kaydet</button>`;
+ }
+ if(m.kind==='material'){
+  const x=m.d;title=x.id?'Malzemeyi düzenle':'Yeni malzeme';
+  body=`<form id="matf"><label class="f">Malzeme adı *<input name="name" required value="${esc(x.name)}" placeholder="ör. Epoksi astar gri"></label><div class="grid2">
+  <label class="f">Birim<select name="unit">${['teneke','kg','lt','kutu','set','adet'].map(u=>`<option ${x.unit===u?'selected':''}>${u}</option>`).join('')}</select></label>
+  <label class="f">Boyacı + / − adımı<select name="step">${[0.25,0.5,1,5].map(u=>`<option value="${u}" ${+x.step===u?'selected':''}>${QF.format(u)}</option>`).join('')}</select></label>
+  <label class="f">Birim fiyat (₺, KDV hariç)<input name="price" inputmode="decimal" value="${x.price??''}"></label>
+  <label class="f">Kritik stok seviyesi<input name="min" inputmode="decimal" value="${x.min??''}"></label></div><button hidden></button></form>`;
+  foot=`<button class="pri" data-act="submitmat">Kaydet</button>`;
+ }
+ if(m.kind==='painter'){
+  const x=m.d;title=x.id?'Boyacının adını düzenle':'Yeni boyacı';
+  body=`<form id="paf"><label class="f">Ad soyad *<input name="name" required value="${esc(x.name)}"></label>
+<button hidden></button></form>`;
+  foot=`<button class="pri" data-act="submitpa">Kaydet</button>`;
+ }
+ return `<div class="modal" role="dialog" aria-label="${esc(title)}"><div class="mbar"><button data-act="close">← Geri</button><b>${esc(title)}</b></div>
+ ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
+ <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;
+}
+function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüretan'?'pu':type==='Antipas'?'antipas':'sonkat';const map={'Astar':['astar','tiner','sert'],'Antipas':['antipas','tiner','sert'],'Ara kat':[paint,'tiner','sert'],'Son kat':[paint,'sert','tiner'],'Rötuş':[paint,'tiner','sert']};const l=map[stage]||[paint,'astar','sert','tiner'];const i=l.indexOf(k);return i<0?0:10-i}
+
+function confirmView(){
+ const c=confirmBox,p=projOf(c.pid);if(!p){confirmBox=null;return''}
+ const miss=missingStages(p,c.fromEntry?modal?.d:null);
+ return `<div class="cover" role="alertdialog" aria-label="Boyası finallendi onayı"><div class="cbox">${swatch(p.ral,56)}
+ <h2 style="margin:12px 0 6px">${esc(p.name)} — boyası bitti, emin misin?</h2>
+ <p>Onaylarsan proje <b>bütün boyacıların listesinden kalkar</b>, bir daha kayıt girilemez. Yönetici gerekirse tekrar açabilir.</p>
+ ${miss.length?`<div class="note" style="border-color:var(--red)"><b style="color:var(--red)">Dikkat:</b> ${miss.map(esc).join(', ')} aşaması tamamlanmış görünmüyor.</div>`:''}
+ <button class="pri w100" data-act="confirmyes">Evet, boyası finallendi</button>
+ <button class="gh w100" style="margin-top:8px" data-act="confirmno">Hayır, geri dön</button></div></div>`;
+}

@@ -5674,6 +5674,7 @@ function renderNavMenu() {
   NAV_ITEMS.filter((it) => ['prices', 'quotes', 'summary', 'paintcalc', 'history'].indexOf(it.view) >= 0).forEach((it) => {
     grid.appendChild(tile(it.label, it.icon, () => gotoTab(it.view), state.view === it.view, it.badge ? it.badge() : 0));
   });
+  grid.appendChild(tile('Boya Maliyet', 'palette', () => { state.navMenuOpen = false; location.href = '/boya'; }, false));
   if (window.SevkNative && window.SevkNative.bubbleSet) grid.appendChild(tile('Kısayollar', 'plus', () => { state.navMenuOpen = false; state.shortcutsOpen = true; render(); }, false));
   sheet.appendChild(grid);
   overlay.appendChild(sheet);
