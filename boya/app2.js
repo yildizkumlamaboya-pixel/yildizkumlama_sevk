@@ -6,6 +6,7 @@ function render(){
  else a.innerHTML=painterView();
  if(modal)a.insertAdjacentHTML('beforeend',modalView());
  if(confirmBox)a.insertAdjacentHTML('beforeend',confirmView());
+ if(exitAsk)a.insertAdjacentHTML('beforeend',`<div class="cover" role="alertdialog" aria-label="Çıkış onayı"><div class="cbox"><h2 style="margin:4px 0 6px">Çıkmak istediğine emin misin?</h2><p class="mut" style="margin:0 0 14px">Girdiğin bilgiler kayıtlı; tekrar açınca kaldığın yerden devam edersin.</p><button class="pri w100" data-act="exitno">Hayır, devam et</button><button class="gh w100" style="margin-top:8px" data-act="exityes">Evet, çık</button></div></div>`);
  Sync.paint();hydrate(a);
 }
 const syncBtn=()=>`<button class="sync" id="syncdot" data-act="syncnow" title="Eşitle"><i></i><span></span></button>`;

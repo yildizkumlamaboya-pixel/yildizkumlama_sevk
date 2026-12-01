@@ -110,6 +110,8 @@ app.addEventListener('click',async ev=>{
    try{navigator.clipboard.writeText(t).then(()=>toast('Kopyalandı — Excel\'e yapıştırın'),fall)}catch(e){fall()}break}
   case 'quickconnect':await connectCloud(apiUrl(),lsGet(AKEY)||keyDraft);break;
   case 'xlsx':exportXlsx();break;
+  case 'exitno':exitAsk=false;render();break;
+  case 'exityes':doExit();break;
   case 'gsoff':[APIKEY,AKEY,SHEETKEY].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});render();toast('Bağlantı kaldırıldı — veriler bu telefonda kaldı');break;
   case 'copyadmin':{const L=adminLink();if(!L){toast('Önce Uygulama adresi ve bağlantı gerekli');break}const box=$('#admlink');const fall=()=>{box.innerHTML='<input readonly style="margin-top:8px">';box.firstChild.value=L;box.firstChild.select()};try{navigator.clipboard.writeText(L).then(()=>toast('Yönetici linki kopyalandı — sadece kendi telefonunuzda açın'),fall)}catch(e){fall()}break}
   case 'backup':{const blob=new Blob([JSON.stringify({...S,dirty:{},exported:new Date().toISOString()},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='boya-maliyet-yedek-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Yedek indiriliyor');break}
@@ -172,6 +174,23 @@ app.addEventListener('change',async ev=>{
  if(t.dataset.cfg){const c=cfg();if(t.dataset.cfg==='adminPin'&&!/^\d{4,8}$/.test(t.value.trim())){toast('PIN 4–8 rakam olmalı');t.value=c.adminPin;return}c[t.dataset.cfg]=t.value.trim();put('config',c);toast('Kaydedildi');return}
  if(t.id==='restore'){const f=t.files&&t.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o||o.v!==2||!Array.isArray(o.projects))throw 0;COLS.forEach(c=>o[c]=o[c]||[]);o.dirty={};o.photoUp=o.photoUp||{};o.lastPull='';S=o;if(Sync.on())COLS.forEach(c=>S[c].forEach(r=>S.dirty[c+'|'+r.id]=1));persist();Sync.soon();render();toast('Yedek yüklendi')}catch(e){toast('Bu dosya geçerli bir yedek değil')}}
 });
-addEventListener('popstate',()=>{if(modal)closeModal(false)});
+/* ---- telefonun geri tuşu ---- */
+let exiting=false;
+const armBack=()=>{try{history.pushState({bm:1},'',location.href)}catch(e){}};
+function backStep(){
+ const z=document.querySelector('.zoom');if(z){z.remove();return}
+ if(exitAsk){exitAsk=false;render();return}
+ if(confirmBox){confirmBox=null;render();return}
+ if(modal){if(armed==='close'){armed=null;render()}else closeModal(false);return}
+ if(ses&&ses.role==='admin'&&tab!=='ozet'){tab=['stok','hesap','ayar','boyaci'].includes(tab)?'daha':'ozet';eProj=null;armed=null;render();scrollTo(0,0);return}
+ exitAsk=true;render();
+}
+addEventListener('popstate',()=>{if(exiting)return;backStep();armBack()});
+function doExit(){
+ exiting=true;exitAsk=false;render();
+ history.go(-2);
+ setTimeout(()=>{if(document.visibilityState==='visible'){exiting=false;armBack();try{window.close()}catch(e){}toast('Çıkmak için telefonun ana ekran tuşunu kullanın')}},700);
+}
+try{history.replaceState({bm:0},'',location.href)}catch(e){}armBack();
 render();
 if(Sync.on())Sync.run();

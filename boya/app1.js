@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='4.3';
+const VERSION='4.4';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -206,7 +206,7 @@ function inRange(d){const r=range();return d>=r[0]&&d<=r[1]}
 function range(){const t=today();if(period==='bugun')return[t,t];if(period==='hafta')return[ago(6),t];if(period==='ay')return[t.slice(0,8)+'01',t];if(period==='gecenay'){const d=new Date();d.setDate(1);d.setDate(0);const e=ds(d);return[e.slice(0,8)+'01',e]}if(period==='ozel')return[cFrom||'0000',cTo||'9999'];return['0000','9999']}
 
 /* ================= durum ================= */
-let confirmBox=null,ses=null,justMade=null,keyDraft=genToken()+genToken(),loginRole='admin',loginPick=null,tab='ozet',period='hafta',cFrom='',cTo='',modal=null,armed=null,pFilter='acik',pSearch='',eFilter='bekliyor',eProj=null,calc={type:'Epoksi',area:'',ral:''};
+let exitAsk=false,confirmBox=null,ses=null,justMade=null,keyDraft=genToken()+genToken(),loginRole='admin',loginPick=null,tab='ozet',period='hafta',cFrom='',cTo='',modal=null,armed=null,pFilter='acik',pSearch='',eFilter='bekliyor',eProj=null,calc={type:'Epoksi',area:'',ral:''};
 function ensureTokens(){rows('painters').forEach(p=>{if(!p.token){p.token=genToken();put('painters',p)}})}
 function appBase(){let base=(cfg().appUrl||'').trim();if(!base&&!isDemoHost&&location.protocol.startsWith('http'))base=location.origin+location.pathname;return base.replace(/#.*$/,'')}
 function linkFor(p){const b=appBase(),api=apiUrl();return b&&api&&p.token?b+'#t='+p.token+(api===CONFIG.api?'':'&s='+encodeURIComponent(apiShort(api))):''}
