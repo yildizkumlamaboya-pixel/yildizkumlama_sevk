@@ -72,7 +72,7 @@ function modalView(){
   title=pTitle(p);
   body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')} · ${esc(p.type)}${pSub(p)?' · '+esc(pSub(p)):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
-  ${(p.refs||[]).length?`<div class="refs">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
+  ${(p.refs||[]).length?`<div class="refs ${p.refs.length===1?'one':''}">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
   <div class="meta" style="margin-bottom:4px"><span class="mut sm" style="align-self:center">Durum:</span>${stageTags(p)}</div>
   <h3>1. Hangi aşamayı yaptın?</h3>
