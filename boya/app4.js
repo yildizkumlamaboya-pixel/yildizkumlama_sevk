@@ -27,15 +27,15 @@ function maliyetTab(){
  ${d.byP.length?`<h3>Boyacıya göre</h3>${bars(d.byP,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  ${d.byC.length?`<h3>Müşteriye göre</h3>${bars(d.byC,x=>`${esc(x.n)} <span class="mut sm">${x.k} kayıt</span>`)}`:''}
  <h3>Proje bazında</h3>
- ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk / tip</th><th>Malzeme (dönem)</th><th class="n">Mikron</th><th class="n">Dönem maliyeti</th><th class="n">Toplam maliyet</th></tr></thead><tbody>
- ${d.prow.map(r=>`<tr><td><b>${esc(pTitle(r.p))}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(pSub(r.p))}</span></td><td>${esc(r.p.ral)}${r.p.type?`<br><span class="mut">${esc(r.p.type)}</span>`:''}</td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
+ ${d.prow.length?`<table class="stack"><thead><tr><th>Proje</th><th>Renk</th><th>Malzeme (dönem)</th><th class="n">Mikron</th><th class="n">Dönem maliyeti</th><th class="n">Toplam maliyet</th></tr></thead><tbody>
+ ${d.prow.map(r=>`<tr><td><b>${esc(pTitle(r.p))}</b><br><span class="mut">${esc(r.p.code||'')} ${esc(pSub(r.p))}</span></td><td>${esc(r.p.ral)}</td><td>${esc(itemsText(r.it))}</td><td class="n">${micronTxt(r.p)||'—'}</td><td class="n"><b>${tl(r.c)}</b></td><td class="n">${tl(r.all)}</td></tr>`).join('')}
  </tbody></table><p class="mut xs">Toplam maliyet projenin tüm kayıtlarıyla hesaplanır; işçilik, kumlama ve genel gider dahil değildir.</p>`:'<div class="empty">Bu dönemde kayıt yok.</div>'}
  <div class="row" style="margin-top:14px"><button class="gh" data-act="csv">Tabloyu kopyala (Excel'e yapıştır)</button></div><div id="csvbox"></div>`;
 }
 function csvText(){
- const d=costData();const ms=mats();const h=['Kod','Proje','Müşteri','Renk','Boya tipi','Mikron','Durum',...ms.map(m=>m.name+' ('+m.unit+')'),'Dönem maliyeti TL','Toplam maliyet TL'];
+ const d=costData();const ms=mats();const h=['Kod','Proje','Müşteri','Renk','Mikron','Durum',...ms.map(m=>m.name+' ('+m.unit+')'),'Dönem maliyeti TL','Toplam maliyet TL'];
  const q=v=>{const s=String(v??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
- return [h,...d.prow.map(r=>[r.p.code,r.p.name,r.p.customer,r.p.ral,r.p.type,+r.p.micron>0?+r.p.micron:'',r.p.status==='bitti'?'Bitti':'Açık',...ms.map(m=>r.it[m.id]?QF.format(r.it[m.id]):''),Math.round(r.c),Math.round(r.all)])].map(l=>l.map(q).join('\t')).join('\n');
+ return [h,...d.prow.map(r=>[r.p.code,r.p.name,r.p.customer,r.p.ral,+r.p.micron>0?+r.p.micron:'',r.p.status==='bitti'?'Bitti':'Açık',...ms.map(m=>r.it[m.id]?QF.format(r.it[m.id]):''),Math.round(r.c),Math.round(r.all)])].map(l=>l.map(q).join('\t')).join('\n');
 }
 
 function dahaTab(){

@@ -42,7 +42,7 @@ function painterView(){
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
   return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div>
   <div class="ttl">${esc(pTitle(p))}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${p.type?`<span class="tag">${esc(p.type)}</span>`:''}${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
   <div class="meta">${stageTags(p)}</div>
@@ -70,7 +70,7 @@ function modalView(){
   const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
   const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
   title=pTitle(p);
-  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${[p.code,p.type].filter(Boolean).map(esc).join(' · ')}${pSub(p)?' · '+esc(pSub(p)):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
+  body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')}${pSub(p)?' · '+esc(pSub(p)):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
   ${(p.refs||[]).length?`<div class="refs ${p.refs.length===1?'one':''}">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Boyanacak parça ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin-top:-4px">Boyanacak parça — büyütmek için dokun</p>`:''}
   ${ses.role==='admin'?`<label class="f">Boyacı<select data-f="painterId">${rows('painters').map(x=>`<option value="${esc(x.id)}" ${x.id===d.painterId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
