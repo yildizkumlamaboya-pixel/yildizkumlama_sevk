@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='5.3';
+const VERSION='5.4';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -277,7 +277,7 @@ function stageState(pid,draft){const o={};const add=e=>{if(!e.stage)return;const
 function projItems(pid){const o={};entriesOf(pid).forEach(e=>Object.keys(e.items||{}).forEach(k=>{const q=+e.items[k]||0;if(q>0)o[k]=(o[k]||0)+q}));return o}
 const sideTxt=x=>!x?'':x.tam||x.tek>=2?'iki yüz':x.tek===1?'tek yüz':'kısmi';
 function useBlock(p){
- const it=projItems(p.id),ks=Object.keys(it).sort((a,b)=>mats().findIndex(m=>m.id===a)-mats().findIndex(m=>m.id===b));
+ const it=projItems(p.id),ks=Object.keys(it).sort((a,b)=>{const x=matOf(a),y=matOf(b);return x&&y?matSort(x,y):0});
  const st=stageState(p.id),sk=Object.keys(st).sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b));
  if(!ks.length&&!sk.length)return `<div class="use none">Henüz boya girilmedi</div>`;
  return `<div class="use">${ks.map(k=>{const m=matOf(k);return `<div class="ur"><span>${esc(m?.name||'?')}</span><b>${QF.format(it[k])} ${esc(m?.unit||'')}</b></div>`}).join('')}

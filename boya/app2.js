@@ -32,12 +32,17 @@ function loginView(){
 }
 
 /* ---------- BOYACI ---------- */
+/* boyacı ekranında malzeme sırası: astar üstte, ara kat, son kat, diğerleri, tiner en altta */
+function matRank(m){const n=((m.name||'')+' '+(m.id||'')).toLocaleLowerCase('tr');
+ if(/tiner|thinner|inceltici/.test(n))return 4;if(/astar|antipas|primer/.test(n))return 0;if(/ara ?kat/.test(n))return 1;
+ if(/son ?kat|epoksi|poli[üu]retan|\bpu\b|boya|vernik/.test(n))return 2;return 3}
+const matSort=(a,b)=>matRank(a)-matRank(b)||mats().indexOf(a)-mats().indexOf(b);
 /* boyacı: detaya girmeden hızlı kayıt */
 const QD={};
 function qdOf(p){return QD[p.id]=QD[p.id]||{stage:defaultStage(p),scope:'',items:{},photos:[]}}
 function quickCard(p,mine){
  const q=qdOf(p),allow=projMats(p);
- const order=mats().filter(x=>!allow||allow.includes(x.id)).sort((a,b)=>rel(p.type,q.stage,b.id)-rel(p.type,q.stage,a.id));
+ const order=mats().filter(x=>!allow||allow.includes(x.id)).sort(matSort);
  const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
  return `<div class="card qk" id="qk-${pid}">${projThumb(p,64)}<div>
   <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
@@ -84,7 +89,7 @@ function modalView(){
  const m=modal;let title='',body='',foot='';
  if(m.kind==='entry'){
   const d=m.d,p=projOf(d.projectId);if(!p)return'';const h=colorOf(p.ral);
-  const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort((a,b)=>rel(p.type,d.stage,b.id)-rel(p.type,d.stage,a.id));
+  const allow=projMats(p);const order=mats().filter(x=>!allow||allow.includes(x.id)||+d.items[x.id]>0).sort(matSort);
   title=pTitle(p);
   body=`<div class="hero ${isLight(h)?'lt':''}" style="background:${h||'#888'}"><span class="sm">${esc(p.code||'')}${pSub(p)?' · '+esc(pSub(p)):''}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b></div>
   ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
