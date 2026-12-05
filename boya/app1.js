@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='5.1';
+const VERSION='5.2';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -273,6 +273,23 @@ const projCost=pid=>entriesOf(pid).reduce((s,e)=>s+entryCost(e),0);
 function stockOf(k){let q=0;rows('purchases').forEach(p=>{if(p.matId===k)q+=+p.qty||0});rows('entries').forEach(e=>q-=+(e.items||{})[k]||0);return q}
 const isLow=m=>+m.min>0&&rows('purchases').some(p=>p.matId===m.id)&&stockOf(m.id)<=+m.min;
 function stageState(pid,draft){const o={};const add=e=>{if(!e.stage)return;const x=o[e.stage]=o[e.stage]||{tam:false,tek:0,n:0};x.n++;if(e.scope==='tam')x.tam=true;if(e.scope==='tek')x.tek++};entriesOf(pid).filter(e=>!draft||e.id!==draft.id).forEach(add);if(draft)add(draft);Object.values(o).forEach(x=>x.done=x.tam||x.tek>=2);return o}
+/* iş başı kullanım özeti: toplam malzeme + aşama başına kaç yüz boyandı */
+function projItems(pid){const o={};entriesOf(pid).forEach(e=>Object.keys(e.items||{}).forEach(k=>{const q=+e.items[k]||0;if(q>0)o[k]=(o[k]||0)+q}));return o}
+const sideTxt=x=>!x?'':x.tam||x.tek>=2?'iki yüz':x.tek===1?'tek yüz':'kısmi';
+function useBlock(p){
+ const it=projItems(p.id),ks=Object.keys(it).sort((a,b)=>mats().findIndex(m=>m.id===a)-mats().findIndex(m=>m.id===b));
+ const st=stageState(p.id),sk=Object.keys(st).sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b));
+ if(!ks.length&&!sk.length)return `<div class="use none">Henüz boya girilmedi</div>`;
+ return `<div class="use">${ks.map(k=>{const m=matOf(k);return `<div class="ur"><span>${esc(m?.name||'?')}</span><b>${QF.format(it[k])} ${esc(m?.unit||'')}</b></div>`}).join('')}
+ ${sk.length?`<div class="us">${sk.map(k=>`<span class="tag ${st[k].done?'ok':'y'}">${esc(k)}: ${sideTxt(st[k])}</span>`).join('')}</div>`:''}</div>`;
+}
+function jobCard(p,opt){const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),t=today();
+ const noToday=opt&&opt.today&&p.status!=='bitti'&&!en.some(e=>e.date===t);
+ return `<div class="card job ${p.status==='bitti'?'done':''}" data-act="pview" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.status==='bitti'?`<span class="tag ok">Finallendi</span>`:''}${noToday?`<span class="tag red">Bugün kayıt yok</span>`:''}</div>
+  ${useBlock(p)}
+  <div class="mut xs" style="margin-top:6px">${[p.code,trDate(p.date),p.painter!=='all'?painterName(p.painter):'',pSub(p)].filter(Boolean).map(esc).join(' · ')} <span class="more">Detay ›</span></div>
+  ${opt&&opt.acts?opt.acts:''}</div></div>`}
 function stageList(p){const st=stageState(p.id);return[...new Set([...expOf(p),...Object.keys(st)])].sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b)).map(k=>({k,s:st[k]}))}
 const stageTags=p=>stageList(p).map(({k,s})=>s?(s.done?`<span class="tag ok">✓ ${k}</span>`:`<span class="tag y">${k}${s.tek?' · tek yüz bitti':' · devam ediyor'}</span>`):`<span class="tag">○ ${k}</span>`).join('');
 function missingStages(p,draft){const st=stageState(p.id,draft);return expOf(p).filter(k=>!st[k]?.done)}

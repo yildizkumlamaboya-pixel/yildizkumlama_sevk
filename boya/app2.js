@@ -138,6 +138,19 @@ function modalView(){
   <label class="f">Kritik stok seviyesi<input name="min" inputmode="decimal" value="${x.min??''}"></label></div><button hidden></button></form>`;
   foot=`<button class="pri" data-act="submitmat">Kaydet</button>`;
  }
+ if(m.kind==='pview'){
+  const p=projOf(m.id);if(!p){modal=null;return ''}
+  const en=entriesOf(p.id).sort((a,b)=>b.time-a.time),hx=colorOf(p.ral),c=en.reduce((s,e)=>s+entryCost(e),0);
+  title=pTitle(p);
+  body=`<div class="hero ${isLight(hx)?'lt':''}" style="background:${hx||'#888'}"><span class="sm">${[p.code,trDate(p.date),pSub(p)].filter(Boolean).map(esc).join(' · ')}</span><b>${esc(p.ral)}${micronTxt(p)?' · '+micronTxt(p):''}</b>${p.status==='bitti'?'<span class="sm">Finallendi</span>':''}</div>
+  ${(p.refs||[]).length?`<div class="refs ${p.refs.length===1?'one':''}">${p.refs.map((r,i)=>`<div class="ph" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı ${i+1}"></div>`).join('')}</div><p class="mut xs" style="margin:-4px 0 8px">Büyütmek için fotoğrafa dokun</p>`:''}
+  <div class="kv"><span>Boyacı</span><b>${esc(painterName(p.painter))}</b></div>
+  ${(p.mats||[]).length?`<div class="kv"><span>Kullanılacak malzeme</span><b>${(projMats(p)||[]).map(id=>esc(matOf(id)?.name||'')).filter(Boolean).join(', ')}</b></div>`:''}
+  ${p.note?`<div class="note" style="margin:10px 0">${esc(p.note)}</div>`:''}
+  <h3 style="margin:16px 0 6px">Kullanılan boya${c?` · <span class="cost">${tl(c)}</span>`:''}</h3>${useBlock(p)}
+  <h3 style="margin:18px 0 6px">Kayıtlar (${en.length})</h3>${en.map(e=>entryCard(e,'admin')).join('')||'<div class="empty">Henüz kayıt yok.</div>'}`;
+  foot=`<div class="fbtns"><button class="gh" data-act="editproj" data-id="${esc(p.id)}">Düzenle</button><button class="pri" data-act="adminentry" data-id="${esc(p.id)}">+ Boya kaydı ekle</button></div>`;
+ }
  if(m.kind==='painter'){
   const x=m.d;title=x.id?'Boyacının adını düzenle':'Yeni boyacı';
   body=`<form id="paf"><label class="f">Ad soyad *<input name="name" required value="${esc(x.name)}"></label>

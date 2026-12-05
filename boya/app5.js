@@ -58,6 +58,7 @@ app.addEventListener('click',async ev=>{
   case 'pf':pFilter=b.dataset.v;render();break;
   case 'ef':eFilter=b.dataset.v;render();break;
   case 'newentry':openEntry(id);break;
+  case 'pview':if(projOf(id)){modal={kind:'pview',id,dirty:false};armed=null;render()}break;
   case 'adminentry':if(!rows('painters').length){toast('Önce Ayarlar\'dan boyacı ekleyin');break}openEntry(id);break;
   case 'editentry':{const e=byId('entries',id);if(e)openEntry(e.projectId,e);break}
   case 'close':closeModal(false);break;

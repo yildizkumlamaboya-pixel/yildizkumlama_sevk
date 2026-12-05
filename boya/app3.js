@@ -21,7 +21,8 @@ function ozetTab(){
  <button class="pri w100" data-act="newproj">+ Bugün için proje ekle</button>
  ${low.length?`<h3>Kritik stok</h3><div class="list">${low.map(m=>`<button class="li" data-act="tab" data-v="stok"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">Kalan ${QF.format(stockOf(m.id))} ${esc(m.unit)} · kritik ${QF.format(m.min)}</span></span><span class="tag red">Sipariş ver</span></button>`).join('')}</div>`:''}
  ${(()=>{const fin=rows('projects').filter(p=>p.finalAt&&ds(new Date(p.finalAt))===t);return fin.length?`<h3>Bugün finallenen işler (${fin.length})</h3><div class="list">${fin.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.finalBy==='admin'?'Yönetici':painterName(p.finalBy))} · ${hm(p.finalAt)} · ${tl(projCost(p.id))}</span></span></div>`).join('')}</div>`:''})()}
- ${waitP.length?`<h3>Bugün kaydı gelmeyen açık işler (${waitP.length})</h3><div class="list">${waitP.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.ral)} · ${esc(painterName(p.painter))}</span></span></div>`).join('')}</div>`:''}
+ ${(()=>{const wk=ds(new Date(Date.now()-7*864e5));const done=rows('projects').filter(p=>p.status==='bitti'&&(p.finalAt?ds(new Date(p.finalAt)):p.date)>=wk&&!(p.finalAt&&ds(new Date(p.finalAt))===t));const all=rows('projects').filter(p=>p.status!=='bitti').sort((a,b)=>b.date.localeCompare(a.date)||(b.code||'').localeCompare(a.code||''));
+  return `<h3>Açık işler ve kullanılan boya (${all.length})</h3>${all.map(p=>jobCard(p,{today:true})).join('')||'<div class="empty">Açık iş yok.</div>'}${done.length?`<h3>Son 7 günde biten işler (${done.length})</h3>${done.map(p=>jobCard(p)).join('')}`:''}`})()}
  <h3>Bugün gelen kayıtlar (${en.length})</h3>${en.sort((a,b)=>b.time-a.time).map(e=>entryCard(e,'admin')).join('')||'<div class="empty">Bugün henüz kayıt gelmedi.</div>'}`;
 }
 
@@ -36,11 +37,8 @@ function projeTab(){
  <div id="plist">${projList(list)}</div>`;
 }
 function projList(list){
- return list.map(p=>{const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),k=+p.price>0&&c>0?(p.price-c)/p.price*100:null;
-  return `<div class="card ${p.status==='bitti'?'done':''}">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.status==='bitti'?`<span class="tag ok">Finallendi</span>`:en.length?`<span class="tag y">${en.length} kayıt</span>`:''}</div>
-  <div class="mut xs" style="margin-top:6px">${[p.code,trDate(p.date),p.painter!=='all'?painterName(p.painter):'',pSub(p)].filter(Boolean).map(esc).join(' · ')}</div>
-  <div class="acts"><button class="gh" data-act="editproj" data-id="${esc(p.id)}">Düzenle</button>${en.length?`<button class="gh" data-act="seeproj" data-id="${esc(p.id)}">Kayıtlar</button>`:''}<button class="gh" data-act="adminentry" data-id="${esc(p.id)}">+ Kayıt</button><button class="gh" data-act="toggleproj" data-id="${esc(p.id)}">${p.status==='bitti'?'Tekrar aç':'Boyası finallendi'}</button><button class="dng" data-act="delp" data-id="${esc(p.id)}">${armed==='p'+p.id?'Kayıtlarıyla silinsin mi? Tekrar dokun':'Sil'}</button></div></div></div>`}).join('')||'<div class="empty">Bu filtrede proje yok.</div>';
+ return list.map(p=>{const en=entriesOf(p.id);
+  return jobCard(p,{acts:`<div class="acts"><button class="gh" data-act="editproj" data-id="${esc(p.id)}">Düzenle</button>${en.length?`<button class="gh" data-act="seeproj" data-id="${esc(p.id)}">Kayıtlar</button>`:''}<button class="gh" data-act="adminentry" data-id="${esc(p.id)}">+ Kayıt</button><button class="gh" data-act="toggleproj" data-id="${esc(p.id)}">${p.status==='bitti'?'Tekrar aç':'Boyası finallendi'}</button><button class="dng" data-act="delp" data-id="${esc(p.id)}">${armed==='p'+p.id?'Kayıtlarıyla silinsin mi? Tekrar dokun':'Sil'}</button></div>`})}).join('')||'<div class="empty">Bu filtrede proje yok.</div>';
 }
 
 function kayitTab(){
