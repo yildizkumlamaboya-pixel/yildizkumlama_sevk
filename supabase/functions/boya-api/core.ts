@@ -10,6 +10,7 @@ export interface Store {
   upsert(rows: Row[]): Promise<void>;
   putPhoto(name: string, bytes: Uint8Array): Promise<void>;
   getPhoto(name: string): Promise<Uint8Array | null>;
+  customers?(): Promise<{ name: string; n: number }[]>;
 }
 export const COLS = ['projects', 'entries', 'painters', 'materials', 'purchases', 'config'];
 
@@ -44,6 +45,10 @@ export async function handle(req: any, st: Store): Promise<any> {
   if (req.a === 'push') return push(who, st, Array.isArray(req.rows) ? req.rows.slice(0, 200) : []);
   if (req.a === 'photo') return photo(req);
   if (req.a === 'photoGet') return photoGet(who, st, String(req.id || ''));
+  if (req.a === 'customers') {
+    if (who.role !== 'admin') return { ok: false, err: 'Yetki yok' };
+    return { ok: true, list: st.customers ? await st.customers() : [] };
+  }
   return { ok: false, err: 'Bilinmeyen istek' };
 
   async function photo(r: any) {

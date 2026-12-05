@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='5.8';
+const VERSION='5.9';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -195,6 +195,7 @@ function nextCode(){const c=cfg();const n=c.next||1;c.next=n+1;put('config',c);r
 /* ================= bulut senkronu (boya-api) ================= */
 const Sync=(()=>{
  let timer=null,busy=false,again=false,state='yerel',lastErr='',lastOk=0,authFail=false,pulledOnce=false;
+ const CUSTKEY='ykb-bm-cust';
  const cred=()=>{const k=lsGet(AKEY);if(k)return{key:k};const t=lsGet(TOKKEY);if(t)return{tok:t};return null};
  const on=()=>!!(apiUrl()&&cred());
  async function call(body,url){
@@ -241,7 +242,7 @@ const Sync=(()=>{
     }
    }
    S.lastPull=+res.now||Date.now();persist();
-   pulledOnce=true;authFail=false;state=pending()?'bekliyor':'tamam';lastErr='';lastOk=Date.now();
+   pulledOnce=true;authFail=false;if(cred()?.key)customers();state=pending()?'bekliyor':'tamam';lastErr='';lastOk=Date.now();
    const typing=(()=>{const x=document.activeElement;return !!x&&/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)})();
    if(afterPull()||(changed&&ses&&!modal&&!confirmBox&&!typing))render();
   }catch(e){state='hata';lastErr=String(e.message||e);if(authFail&&lsGet(TOKKEY)&&!lsGet(AKEY))render()}
@@ -255,7 +256,9 @@ const Sync=(()=>{
   el.className='sync '+cls;el.lastElementChild.textContent=!on()?'Yerel':state==='hata'?(p?p+' gönderilemedi':'Bağlantı hatası'):state==='çevrimdışı'?'Çevrimdışı':p?p+' bekliyor':'Bulut';}
  setInterval(()=>{if(on()&&document.visibilityState==='visible')run()},30000);
  addEventListener('online',()=>run());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')run()});
- return{on,soon,run,fetchPhoto,claim,paint,pending,info:()=>({state,lastErr,lastOk,authFail,pulledOnce})};
+ async function customers(force){const c=cred();if(!c||!c.key||!apiUrl())return;let o=null;try{o=JSON.parse(lsGet(CUSTKEY)||'null')}catch(e){}
+  if(!force&&o&&Date.now()-o.t<10*60e3)return;try{const j=await call({a:'customers',...c});if(Array.isArray(j.list)){lsSet(CUSTKEY,JSON.stringify({t:Date.now(),list:j.list}));if(modal&&modal.kind==='project')paintCust()}}catch(e){}}
+ return{on,soon,run,fetchPhoto,claim,paint,pending,customers,info:()=>({state,lastErr,lastOk,authFail,pulledOnce})};
 })();
 
 /* ================= hesaplar ================= */

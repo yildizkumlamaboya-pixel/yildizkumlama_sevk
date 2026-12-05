@@ -112,13 +112,13 @@ function modalView(){
  }
  if(m.kind==='project'){
   const p=m.d;title=p.id?'Projeyi düzenle':'Yeni proje';
-  const custs=[...new Set(rows('projects').map(x=>x.customer).filter(Boolean))];
   body=`<form id="pf"><div class="grid2">
   <label class="f">Tarih<input type="date" name="date" value="${esc(p.date)}" required></label>
   <label class="f">Boyacı<select name="painter"><option value="all">Tüm boyacılar</option>${rows('painters').map(x=>`<option value="${esc(x.id)}" ${p.painter===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
   <label class="f">Proje / iş adı <span class="mut sm">(isteğe bağlı)</span><input name="name" value="${esc(p.name)}" placeholder="ör. Çelik kiriş — 12 adet"></label>
-  <div class="grid2"><label class="f">Firma / müşteri <span class="mut sm">(isteğe bağlı)</span><input name="customer" list="custs" value="${esc(p.customer)}"></label>
-  <label class="f">Renk kodu *<input name="ral" required list="rals" value="${esc(p.ral)}" placeholder="RAL 7016"></label>
+  <label class="f">Firma / müşteri <span class="mut sm">(isteğe bağlı)</span><input name="customer" value="${esc(p.customer)}" autocomplete="off" autocapitalize="characters" placeholder="Yazmaya başla, öneriden seç"></label>
+  <div class="csug" id="csug">${custSugHtml(p.customer)}</div>
+  <div class="grid2">  <label class="f">Renk kodu *<input name="ral" required list="rals" value="${esc(p.ral)}" placeholder="RAL 7016"></label>
 
   <label class="f">Boya kalınlığı (mikron)<select name="micronSel"><option value="yok" ${p.micronSel==='yok'?'selected':''}>Mikron yok</option>${MICRONS.map(x=>`<option value="${x}" ${String(p.micronSel)===String(x)?'selected':''}>${x} µm</option>`).join('')}<option value="diger" ${p.micronSel==='diger'?'selected':''}>Diğer…</option></select></label>
   ${p.micronSel==='diger'?`<label class="f">Mikron değeri<input name="micronVal" inputmode="numeric" value="${esc(p.micronVal||'')}" placeholder="ör. 180"></label>`:''}
@@ -131,7 +131,7 @@ function modalView(){
   <div class="photos">${(p.refs||[]).map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((p.drive||{})[pid]||'')}" alt="Parça fotoğrafı ${i+1}"><button type="button" data-act="rmref" data-i="${i}">Kaldır</button><button type="button" class="mkb" data-act="markph" data-l="refs" data-i="${i}">✎ İşaretle</button></div>`).join('')}
   ${(p.refs||[]).length<4?`<label class="add ${(p.refs||[]).length?'':'big'}" for="pph" tabindex="0" style="${(p.refs||[]).length?'':'min-height:150px'}">${ic('cam')}${(p.refs||[]).length?'Bir foto daha':'Parça fotoğrafı ekle (çek veya galeriden seç)'}</label>`:''}</div>
   <input id="pph" type="file" accept="image/*" hidden multiple>
-  <datalist id="custs">${custs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+
   <datalist id="rals">${Object.keys(RAL).map(k=>`<option value="RAL ${k}">`).join('')}</datalist>
   ${p.code?`<p class="mut sm">Proje kodu: <b>${esc(p.code)}</b> — sevkiyat kaydına bu kod yazılınca iki program eşleşir.</p>`:''}
   <button id="pfsub" hidden></button></form>`;
@@ -192,6 +192,15 @@ const MICRONS=[30,40,50,60,70,80,100,120,150,200,250,300];
 const micronTxt=p=>+p.micron>0?QF.format(+p.micron)+' µm':'';
 function suggestMats(type){return mats().filter(m=>rel(type,'Astar',m.id)>0||rel(type,'Son kat',m.id)>0).map(m=>m.id)}
 const projMats=p=>(p&&Array.isArray(p.mats)&&p.mats.length)?p.mats:null;
+/* firma önerileri: sevkiyat programındaki firmalar (çok kullanılan önce) + bu programdaki müşteriler */
+function custAll(){let s=[];try{s=(JSON.parse(lsGet('ykb-bm-cust')||'null')||{}).list||[]}catch(e){}
+ const seen=new Set(),out=[];const add=n=>{n=String(n||'').trim();const k=n.toLocaleUpperCase('tr');if(n&&!seen.has(k)){seen.add(k);out.push(n)}};
+ rows('projects').slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(p=>add(p.customer));s.forEach(x=>add(x.name));return out}
+function custSug(v){const q=String(v||'').trim().toLocaleLowerCase('tr');const all=custAll();
+ if(q&&all.some(n=>n.toLocaleLowerCase('tr')===q))return [];
+ const l=q?all.filter(n=>n.toLocaleLowerCase('tr').includes(q)).sort((a,b)=>(b.toLocaleLowerCase('tr').startsWith(q)?1:0)-(a.toLocaleLowerCase('tr').startsWith(q)?1:0)):all;return l.slice(0,q?8:10)}
+function custSugHtml(v){const l=custSug(v);return l.length?`<span class="mut xs">${String(v||'').trim()?'Öneriler:':'Sık kullanılan firmalar:'}</span>`+l.map(n=>`<button type="button" data-act="pickcust" data-v="${esc(n)}">${esc(n)}</button>`).join(''):''}
+function paintCust(){const el=document.getElementById('csug'),i=document.querySelector('#pf input[name=customer]');if(el&&i)el.innerHTML=custSugHtml(i.value)}
 function refStrip(p){const r=p.refs||[];if(!r.length)return '';return `<div class="rstrip">${r.map((x,i)=>{const g=esc((p.drive||{})[x]||'');return `<div class="rt" data-act="zoom" data-pid="${esc(x)}" data-g="${g}" role="button" aria-label="Parça fotoğrafı ${i+1} büyüt"><img data-pid="${esc(x)}" data-g="${g}" alt="Parça fotoğrafı ${i+1}"></div>`}).join('')}</div>`}
 function projThumb(p,sz){const r=(p.refs||[])[0];if(!r)return swatch(p.ral,sz);const z=sz?`width:${sz}px;height:${sz}px;`:'';const h=colorOf(p.ral);return `<div class="sw" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" style="${z}cursor:zoom-in"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı"><i class="chipc" style="background:${h||'#999'}"></i></div>`}
 function matTags(p){const l=projMats(p);return l?l.map(id=>matOf(id)).filter(Boolean).map(m=>`<span class="tag">${esc(m.name)}</span>`).join(''):''}

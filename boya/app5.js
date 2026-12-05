@@ -58,6 +58,7 @@ app.addEventListener('click',async ev=>{
   case 'pf':pFilter=b.dataset.v;render();break;
   case 'ef':eFilter=b.dataset.v;render();break;
   case 'newentry':openEntry(id);break;
+  case 'pickcust':{const i=document.querySelector('#pf input[name=customer]');if(i&&modal&&modal.kind==='project'){i.value=b.dataset.v;modal.d.customer=b.dataset.v;modal.dirty=true;paintCust()}break}
   case 'minelist':modal={kind:'mine',dirty:false};armed=null;render();break;
   case 'pview':if(projOf(id)){modal={kind:'pview',id,dirty:false};armed=null;render()}break;
   case 'adminentry':if(!rows('painters').length){toast('Önce Ayarlar\'dan boyacı ekleyin');break}openEntry(id);break;
@@ -98,10 +99,10 @@ app.addEventListener('click',async ev=>{
   case 'approve':{const e=byId('entries',id);if(e){e.status='onay';put('entries',e);render();toast('Onaylandı')}break}
   case 'approveall':{rows('entries').filter(e=>e.status!=='onay').forEach(e=>{e.status='onay';put('entries',e)});render();toast('Tümü onaylandı');break}
   case 'dele':if(armed==='e'+id){del('entries',id);armed=null;toast('Kayıt silindi')}else armed='e'+id;render();break;
-  case 'newproj':modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'',painter:'all',micron:0,micronSel:'yok',micronVal:'',note:'',status:'acik',mats:suggestMats('Epoksi'),refs:[],drive:{}},dirty:false};render();break;
+  case 'newproj':Sync.customers();modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'',painter:'all',micron:0,micronSel:'yok',micronVal:'',note:'',status:'acik',mats:suggestMats('Epoksi'),refs:[],drive:{}},dirty:false};render();break;
   case 'pmat':{const d=modal.d,k=b.dataset.k;d.mats=(d.mats||[]).slice();const i=d.mats.indexOf(k);if(i<0)d.mats.push(k);else d.mats.splice(i,1);d.matsTouched=true;modal.dirty=true;render();break}
   case 'rmref':{const d=modal.d;d.refs=(d.refs||[]).slice();d.refs.splice(+b.dataset.i,1);modal.dirty=true;render();break}
-  case 'editproj':{const p=projOf(id);if(p){const mc=+p.micron||0;modal={kind:'project',d:{...p,mats:(p.mats||[]).slice(),refs:(p.refs||[]).slice(),drive:{...(p.drive||{})},matsTouched:true,micronSel:!mc?'yok':MICRONS.includes(mc)?String(mc):'diger',micronVal:mc&&!MICRONS.includes(mc)?String(mc):''},dirty:false};render()}break}
+  case 'editproj':{const p=projOf(id);if(p){Sync.customers();const mc=+p.micron||0;modal={kind:'project',d:{...p,mats:(p.mats||[]).slice(),refs:(p.refs||[]).slice(),drive:{...(p.drive||{})},matsTouched:true,micronSel:!mc?'yok':MICRONS.includes(mc)?String(mc):'diger',micronVal:mc&&!MICRONS.includes(mc)?String(mc):''},dirty:false};render()}break}
   case 'submitpf':$('#pf').requestSubmit();break;
   case 'submitbuy':$('#buyf').requestSubmit();break;
   case 'submitmat':$('#matf').requestSubmit();break;
@@ -175,7 +176,7 @@ app.addEventListener('submit',async ev=>{
 });
 app.addEventListener('input',ev=>{
  const t=ev.target;
- if(modal&&t.closest('.modal')){modal.dirty=true;if(t.dataset.f&&modal.kind==='entry')modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;if(modal.kind==='project'&&t.name&&t.closest('#pf')){modal.d[t.name]=t.value;if(t.name==='type'&&!modal.d.matsTouched){modal.d.mats=suggestMats(t.value);render()}if(t.name==='micronSel'){render();if(t.value==='diger')document.querySelector('#pf input[name=micronVal]')?.focus()}}}
+ if(modal&&t.closest('.modal')){modal.dirty=true;if(t.dataset.f&&modal.kind==='entry')modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;if(modal.kind==='project'&&t.name&&t.closest('#pf')){modal.d[t.name]=t.value;if(t.name==='customer')paintCust();if(t.name==='type'&&!modal.d.matsTouched){modal.d.mats=suggestMats(t.value);render()}if(t.name==='micronSel'){render();if(t.value==='diger')document.querySelector('#pf input[name=micronVal]')?.focus()}}}
  if(t.id==='psearch'){pSearch=t.value;const q=pSearch.toLocaleLowerCase('tr');let list=rows('projects').filter(p=>pFilter==='tumu'||(pFilter==='bitti'?p.status==='bitti':p.status!=='bitti'));if(q)list=list.filter(p=>[p.name,p.customer,p.ral,p.code,p.type].join(' ').toLocaleLowerCase('tr').includes(q));list.sort((a,b)=>b.date.localeCompare(a.date));$('#plist').innerHTML=projList(list)}
  if(t.id==='carea'||t.id==='cral'){calc[t.id==='carea'?'area':'ral']=t.value;clearTimeout(window.__ct);window.__ct=setTimeout(()=>{render();const el=document.getElementById(t.id);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(e){}}},500)}
 });
