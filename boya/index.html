@@ -66,6 +66,20 @@ h3{font-size:17px;margin:18px 0 8px}
 .use .ur b{white-space:nowrap}.use .us{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .use.none{color:var(--mut);font-size:14px}
 .card.job{cursor:pointer}.card.job:active{transform:scale(.995)}.more{float:right;font-weight:700;color:var(--k)}
+.card.qk{grid-template-columns:64px minmax(0,1fr);row-gap:8px}
+.qbody{grid-column:1/-1}
+.qdet{padding:4px 10px;min-height:36px;font-size:14px;flex:0 0 auto}
+.qseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:8px 0}
+.qseg button{min-height:48px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px;padding:6px 4px}
+.qseg button.on{background:var(--k);color:#fff;border-color:var(--k)}
+.step.qs{margin:6px 0;padding:6px 6px 6px 12px;grid-template-columns:minmax(0,1fr) 52px 64px 52px}.step.qs button{height:48px}
+.qph{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.qt{position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}.qt img{width:100%;height:100%;object-fit:cover}
+.qt button{position:absolute;top:2px;right:2px;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1}
+.qadd{display:inline-flex;align-items:center;gap:6px;border:1.5px dashed var(--yd);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600;cursor:pointer;font-size:14px}
+.qadd svg{width:20px;height:20px}
+.qfoot{display:grid;grid-template-columns:2fr 1.3fr;gap:8px;margin-top:6px}.qfoot button{min-height:54px;width:100%}
+.qsave{font-size:19px}.qsave.dim{opacity:.55}
 .fbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px}.fbtns button{width:100%;min-height:52px}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.kv span{color:var(--mut)}.kv b{text-align:right}
 .tag{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--bg);white-space:nowrap;font-weight:500;border:1px solid var(--line)}
@@ -161,10 +175,10 @@ label.add svg{width:52px;height:52px}
 <body>
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/boya/app1.js?v=5.2"></script>
-<script src="/boya/app2.js?v=5.2"></script>
-<script src="/boya/app3.js?v=5.2"></script>
-<script src="/boya/app4.js?v=5.2"></script>
-<script src="/boya/app5.js?v=5.2"></script>
+<script src="/boya/app1.js?v=5.3"></script>
+<script src="/boya/app2.js?v=5.3"></script>
+<script src="/boya/app3.js?v=5.3"></script>
+<script src="/boya/app4.js?v=5.3"></script>
+<script src="/boya/app5.js?v=5.3"></script>
 </body>
 </html>

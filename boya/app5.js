@@ -5,14 +5,14 @@ function openEntry(projectId,entry){
  modal={kind:'entry',d,dirty:false};armed=null;render();
 }
 function finalize(pid){const p=projOf(pid);if(!p||p.status==='bitti')return;p.status='bitti';p.finalBy=ses.role==='painter'?ses.id:'admin';p.finalAt=Date.now();put('projects',p)}
-function saveEntry(fin){
- const d=modal.d;
+function saveEntry(fin){commitEntry(modal.d,fin)}
+function commitEntry(d,fin){
    const items={},prices={};Object.keys(d.items).forEach(k=>{if(+d.items[k]>0){items[k]=+d.items[k];const old=d.id&&byId('entries',d.id);prices[k]=old&&old.prices&&old.prices[k]!=null&&old.items[k]?old.prices[k]:(+matOf(k)?.price||0)}});
  const isNew=!d.id;
  const e={id:d.id||uid(),projectId:d.projectId,painterId:d.painterId,date:d.date||today(),time:d.time||Date.now(),photos:d.photos,drive:Object.fromEntries(Object.entries(d.drive||{}).filter(([k])=>d.photos.includes(k))),items,prices,note:d.note||'',stage:d.stage,scope:d.scope,status:ses.role==='admin'?'onay':'bekliyor'};
  put('entries',e);
  if(fin)finalize(e.projectId);
- modal=null;render();toast(fin?'Kaydedildi ve proje finallendi':isNew?(ses.role==='admin'?'Kayıt eklendi':'Gönderildi, teşekkürler'):'Kayıt güncellendi');scrollTo(0,0);
+ const fromModal=!!(modal&&modal.d===d);if(fromModal)modal=null;render();toast(fin?'Kaydedildi ve proje finallendi':isNew?(ses.role==='admin'?'Kayıt eklendi':'Gönderildi, teşekkürler'):'Kayıt güncellendi');if(fromModal)scrollTo(0,0);
 }
 async function connectCloud(url,key){
  if(!url){toast('Geçerli bir sunucu adresi girin');return}if(key.length<16){toast('Anahtar en az 16 karakter olmalı');return}
@@ -72,6 +72,16 @@ app.addEventListener('click',async ev=>{
   case 'finalproj':confirmBox={pid:id,fromEntry:false};render();break;
   case 'confirmno':confirmBox=null;render();break;
   case 'confirmyes':{const c=confirmBox;confirmBox=null;if(!c)break;if(c.fromEntry){saveEntry(true)}else{finalize(c.pid);render();toast('Proje finallendi, listeden kaldırıldı')}break}
+  case 'qstage':case 'qscope':{const p=projOf(id);if(!p)break;const q=qdOf(p);q[act==='qstage'?'stage':'scope']=b.dataset.v;render();break}
+  case 'qinc':case 'qdec':{const p=projOf(id);if(!p)break;const q=qdOf(p),k=b.dataset.k,m=matOf(k),stp=+m?.step||0.5;let v=(+q.items[k]||0)+(act==='qinc'?stp:-stp);v=Math.max(0,Math.min(999,Math.round(v*100)/100));q.items[k]=v;
+   const ce=document.getElementById('qq-'+id+'-'+k);if(ce){ce.textContent=QF.format(v);document.getElementById('qst-'+id+'-'+k).classList.toggle('has',v>0);document.querySelector('#qk-'+CSS.escape(id)+' .qsave')?.classList.toggle('dim',!Object.values(q.items).some(x=>+x>0))}else render();break}
+  case 'qrmph':{const p=projOf(id);if(!p)break;qdOf(p).photos.splice(+b.dataset.i,1);render();break}
+  case 'qsave':{const p=projOf(id);if(!p)break;const q=qdOf(p);
+   if(!Object.values(q.items).some(x=>+x>0)){toast('Kaç teneke kullandığını + ile gir');break}
+   if(!q.stage){toast('Aşamayı seç (Astar / Ara kat / Son kat)');break}
+   if(!q.scope){toast('İki yüz mü, tek yüz mü boyadın? Seç');document.querySelector('#qk-'+CSS.escape(id)+' .qseg[data-s]')?.scrollIntoView({behavior:'smooth',block:'center'});break}
+   delete QD[p.id];
+   commitEntry({projectId:p.id,painterId:ses.role==='painter'?ses.id:(p.painter!=='all'?p.painter:rows('painters')[0]?.id),photos:q.photos.slice(),items:{...q.items},note:'',stage:q.stage,scope:q.scope},false);break}
   case 'saveentry':{
    const d=modal.d;
    if(!d.stage){toast('Hangi aşamayı yaptığını seç');break}
@@ -168,6 +178,7 @@ app.addEventListener('input',ev=>{
 app.addEventListener('change',async ev=>{
  const t=ev.target;
  if(t.id==='pph'){const d=modal.d;d.refs=(d.refs||[]).slice();const files=[...(t.files||[])].slice(0,4-d.refs.length);for(const f of files){try{const data=await compress(f);const pid=uid();await Photos.put(pid,data);d.refs.push(pid);modal.dirty=true}catch(e){toast('Fotoğraf okunamadı')}}render();return}
+ if(t.dataset&&t.dataset.qph){const p=projOf(t.dataset.qph);if(!p)return;const q=qdOf(p);const files=[...(t.files||[])].slice(0,4-q.photos.length);for(const f of files){try{const data=await compress(f);const pid=uid();await Photos.put(pid,data);q.photos.push(pid)}catch(e){toast('Fotoğraf okunamadı')}}t.value='';render();return}
  if(t.id==='ph'){const files=[...(t.files||[])].slice(0,4-modal.d.photos.length);for(const f of files){try{const data=await compress(f);const pid=uid();await Photos.put(pid,data);modal.d.photos.push(pid);modal.dirty=true}catch(e){toast('Fotoğraf okunamadı')}}render();return}
  if(t.dataset.f&&modal?.kind==='entry'){modal.d[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;modal.dirty=true;return}
  if(t.id==='cfrom'){cFrom=t.value;render();return}

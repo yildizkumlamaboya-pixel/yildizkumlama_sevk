@@ -32,6 +32,29 @@ function loginView(){
 }
 
 /* ---------- BOYACI ---------- */
+/* boyacı: detaya girmeden hızlı kayıt */
+const QD={};
+function qdOf(p){return QD[p.id]=QD[p.id]||{stage:defaultStage(p),scope:'',items:{},photos:[]}}
+function quickCard(p,mine){
+ const q=qdOf(p),allow=projMats(p);
+ const order=mats().filter(x=>!allow||allow.includes(x.id)).sort((a,b)=>rel(p.type,q.stage,b.id)-rel(p.type,q.stage,a.id));
+ const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
+ return `<div class="card qk" id="qk-${pid}">${projThumb(p,64)}<div>
+  <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<today()?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kayıt</span>`:''}</div>
+  ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
+  </div>
+  <div class="qbody">
+  <div class="meta" style="margin:0 0 2px"><span class="mut xs" style="align-self:center">Durum:</span>${stageTags(p)}</div>
+  <div class="qseg">${STAGES.filter(x=>PICK_STAGES.includes(x)).map(x=>`<button data-act="qstage" data-id="${pid}" data-v="${x}" class="${q.stage===x?'on':''}">${x}</button>`).join('')}</div>
+  <div class="qseg" data-s="1">${SCOPES.filter(([k])=>PICK_SCOPES.includes(k)).map(([k,n])=>`<button data-act="qscope" data-id="${pid}" data-v="${k}" class="${q.scope===k?'on':''}">${k==='tam'?'İki yüz / tamamı':'Tek yüz'}</button>`).join('')}</div>
+  ${order.map(x=>{const v=+q.items[x.id]||0,k=esc(x.id);return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></div>
+   <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} artır">+</button></div>`}).join('')||'<div class="mut sm">Bu işe malzeme tanımlı değil.</div>'}
+  <div class="qph">${q.photos.map((ph,i)=>`<div class="qt"><img data-pid="${esc(ph)}" alt="Fotoğraf ${i+1}"><button data-act="qrmph" data-id="${pid}" data-i="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}
+   ${q.photos.length<4?`<label class="qadd" for="qph-${pid}">${ic('cam')} ${q.photos.length?'+':'Foto (isteğe bağlı)'}</label><input id="qph-${pid}" data-qph="${pid}" type="file" accept="image/*" capture="environment" hidden>`:''}</div>
+  <div class="qfoot"><button class="pri qsave ${any?'':'dim'}" data-act="qsave" data-id="${pid}">Kaydet</button><button class="gh" data-act="finalproj" data-id="${pid}">Boyası finallendi</button></div>
+  </div></div>`;
+}
 function painterView(){
  const inf=Sync.info();
  if(inf.authFail||!ses.id)return topBar('Boya kayıt','',false)+`<div class="wrap"><div class="empty" style="margin-top:24px;font-size:17px">${inf.authFail?'<b style="color:var(--red)">Bu link geçersiz veya iptal edilmiş.</b><br>Yöneticinden yeni link iste.':!Sync.on()?'Bağlantı bilgisi eksik.<br>WhatsApp\'taki linke tekrar dokun.':inf.state==='hata'?`Bağlanılamadı: ${esc(inf.lastErr)}<br><button class="pri" data-act="syncnow" style="margin-top:14px">Tekrar dene</button>`:inf.pulledOnce?'<b>Bu link geçersiz.</b><br>Yöneticinden yeni link iste.':'Bilgilerin yükleniyor…'}</div></div>`;
@@ -40,16 +63,9 @@ function painterView(){
  const mineToday=rows('entries').filter(e=>e.painterId===me&&e.date===t).sort((a,b)=>b.time-a.time);
  return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><h2>İşlerin · ${trDate(t)}</h2>
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
-  return `<div class="card tap" data-act="newentry" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div>
-  <div class="ttl">${esc(pTitle(p))}</div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<t?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
-  ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
-  ${projMats(p)?`<div class="meta"><span class="mut xs" style="align-self:center">Malzeme:</span>${matTags(p)}</div>`:''}
-  <div class="meta">${stageTags(p)}</div>
-  <div class="meta">${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kaydın var · ${hm(Math.max(...mine.map(e=>e.time)))}</span>`:'<span class="tag y">Dokun → kaydet</span>'}</div>
-  <div class="acts"><button class="gh" data-act="finalproj" data-id="${esc(p.id)}">Boyası finallendi</button></div></div></div>`}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
+  return quickCard(p,mine);}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
  ${mineToday.length?`<h2>Bugün gönderdiklerin</h2>${mineToday.map(e=>entryCard(e,'painter')).join('')}`:''}
- <p class="mut sm">Projeye dokun → fotoğraf çek → kullandığın malzemeyi + / − ile gir → Gönder.</p></div>`;
+ <p class="mut sm">Aşamayı seç → tamamını mı tek yüzünü mü boyadığını seç → kaç teneke kullandığını + / − ile gir → Kaydet. Fotoğraf isteğe bağlı.</p></div>`;
 }
 
 function entryCard(e,mode){
