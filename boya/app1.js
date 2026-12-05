@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='5.5';
+const VERSION='5.6';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -285,8 +285,9 @@ function useBlock(p){
 }
 function jobCard(p,opt){const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),t=today();
  const noToday=opt&&opt.today&&p.status!=='bitti'&&!en.some(e=>e.date===t);
- return `<div class="card job ${p.status==='bitti'?'done':''}" data-act="pview" data-id="${esc(p.id)}" role="button" tabindex="0">${projThumb(p)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
+ return `<div class="card job ${p.status==='bitti'?'done':''}" data-act="pview" data-id="${esc(p.id)}" role="button" tabindex="0">${swatch(p.ral)}<div><div class="row between"><div class="ttl">${esc(pTitle(p))}</div>${c?`<span class="cost">${tl(c)}</span>`:''}</div>
   <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${p.status==='bitti'?`<span class="tag ok">Finallendi</span>`:''}${noToday?`<span class="tag red">Bugün kayıt yok</span>`:''}</div>
+  ${refStrip(p)}
   ${useBlock(p)}
   <div class="mut xs" style="margin-top:6px">${[p.code,trDate(p.date),p.painter!=='all'?painterName(p.painter):'',pSub(p)].filter(Boolean).map(esc).join(' · ')} <span class="more">Detay ›</span></div>
   ${opt&&opt.acts?opt.acts:''}</div></div>`}

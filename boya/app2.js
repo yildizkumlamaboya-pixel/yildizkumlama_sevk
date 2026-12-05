@@ -44,9 +44,10 @@ function quickCard(p,mine){
  const q=qdOf(p),allow=projMats(p);
  const order=mats().filter(x=>!allow||allow.includes(x.id)).sort(matSort);
  const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
- return `<div class="card qk" id="qk-${pid}">${projThumb(p)}<div>
+ return `<div class="card qk" id="qk-${pid}">${swatch(p.ral)}<div>
   <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
   <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<today()?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kayıt</span>`:''}</div>
+  ${refStrip(p)}
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   </div>
   <div class="qbody">
@@ -186,6 +187,7 @@ const MICRONS=[30,40,50,60,70,80,100,120,150,200,250,300];
 const micronTxt=p=>+p.micron>0?QF.format(+p.micron)+' µm':'';
 function suggestMats(type){return mats().filter(m=>rel(type,'Astar',m.id)>0||rel(type,'Son kat',m.id)>0).map(m=>m.id)}
 const projMats=p=>(p&&Array.isArray(p.mats)&&p.mats.length)?p.mats:null;
+function refStrip(p){const r=p.refs||[];if(!r.length)return '';return `<div class="rstrip">${r.map((x,i)=>{const g=esc((p.drive||{})[x]||'');return `<div class="rt" data-act="zoom" data-pid="${esc(x)}" data-g="${g}" role="button" aria-label="Parça fotoğrafı ${i+1} büyüt"><img data-pid="${esc(x)}" data-g="${g}" alt="Parça fotoğrafı ${i+1}"></div>`}).join('')}</div>`}
 function projThumb(p,sz){const r=(p.refs||[])[0];if(!r)return swatch(p.ral,sz);const z=sz?`width:${sz}px;height:${sz}px;`:'';const h=colorOf(p.ral);return `<div class="sw" data-act="zoom" data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" style="${z}cursor:zoom-in"><img data-pid="${esc(r)}" data-g="${esc((p.drive||{})[r]||'')}" alt="Parça fotoğrafı"><i class="chipc" style="background:${h||'#999'}"></i></div>`}
 function matTags(p){const l=projMats(p);return l?l.map(id=>matOf(id)).filter(Boolean).map(m=>`<span class="tag">${esc(m.name)}</span>`).join(''):''}
 function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüretan'?'pu':type==='Antipas'?'antipas':'sonkat';const map={'Astar':['astar','tiner','sert'],'Antipas':['antipas','tiner','sert'],'Ara kat':[paint,'tiner','sert'],'Son kat':[paint,'sert','tiner'],'Rötuş':[paint,'tiner','sert']};const l=(type==='Antipas'&&stage==='Astar'?map['Antipas']:map[stage])||[paint,'astar','sert','tiner'];const i=l.indexOf(k);return i<0?0:10-i}
