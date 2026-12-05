@@ -72,17 +72,20 @@ app.addEventListener('click',async ev=>{
   case 'setscope':modal.d.scope=b.dataset.v;modal.dirty=true;render();break;
   case 'finalproj':confirmBox={pid:id,fromEntry:false};render();break;
   case 'confirmno':confirmBox=null;render();break;
-  case 'confirmyes':{const c=confirmBox;confirmBox=null;if(!c)break;if(c.fromEntry){saveEntry(true)}else{finalize(c.pid);render();toast('Proje finallendi, listeden kaldırıldı')}break}
+  case 'confirmyes':{const c=confirmBox;confirmBox=null;if(!c)break;if(c.fromEntry){saveEntry(true)}else if(c.quick&&c.d){delete QD[c.pid];commitEntry(c.d,true)}else{if(c.quick)delete QD[c.pid];finalize(c.pid);render();toast('Proje finallendi, listeden kaldırıldı')}break}
   case 'qstage':case 'qscope':{const p=projOf(id);if(!p)break;const q=qdOf(p);q[act==='qstage'?'stage':'scope']=b.dataset.v;render();break}
   case 'qinc':case 'qdec':{const p=projOf(id);if(!p)break;const q=qdOf(p),k=b.dataset.k,m=matOf(k),stp=+m?.step||0.5;let v=(+q.items[k]||0)+(act==='qinc'?stp:-stp);v=Math.max(0,Math.min(999,Math.round(v*100)/100));q.items[k]=v;
-   const ce=document.getElementById('qq-'+id+'-'+k);if(ce){ce.textContent=QF.format(v);document.getElementById('qst-'+id+'-'+k).classList.toggle('has',v>0);document.querySelector('#qk-'+CSS.escape(id)+' .qsave')?.classList.toggle('dim',!Object.values(q.items).some(x=>+x>0))}else render();break}
+   const ce=document.getElementById('qq-'+id+'-'+k);if(ce){ce.textContent=QF.format(v);document.getElementById('qst-'+id+'-'+k).classList.toggle('has',v>0);document.querySelector('#qk-'+CSS.escape(id)+' .qsave')?.classList.toggle('dim',!q.fin&&!Object.values(q.items).some(x=>+x>0))}else render();break}
   case 'qrmph':{const p=projOf(id);if(!p)break;qdOf(p).photos.splice(+b.dataset.i,1);render();break}
-  case 'qsave':{const p=projOf(id);if(!p)break;const q=qdOf(p);
-   if(!Object.values(q.items).some(x=>+x>0)){toast('Kaç teneke kullandığını + ile gir');break}
+  case 'qfin':{const p=projOf(id);if(!p)break;const q=qdOf(p);q.fin=!q.fin;render();break}
+  case 'qsave':{const p=projOf(id);if(!p)break;const q=qdOf(p);const has=Object.values(q.items).some(x=>+x>0);
+   if(!has&&q.fin){confirmBox={pid:p.id,quick:true};render();break}
+   if(!has){toast('Kaç teneke kullandığını + ile gir');break}
    if(!q.stage){toast('Aşamayı seç (Astar / Ara kat / Son kat)');break}
    if(!q.scope){toast('İki yüz mü, tek yüz mü boyadın? Seç');document.querySelector('#qk-'+CSS.escape(id)+' .qseg[data-s]')?.scrollIntoView({behavior:'smooth',block:'center'});break}
-   delete QD[p.id];
-   commitEntry({projectId:p.id,painterId:ses.role==='painter'?ses.id:(p.painter!=='all'?p.painter:rows('painters')[0]?.id),photos:q.photos.slice(),items:{...q.items},note:'',stage:q.stage,scope:q.scope},false);break}
+   const d={projectId:p.id,painterId:ses.role==='painter'?ses.id:(p.painter!=='all'?p.painter:rows('painters')[0]?.id),photos:q.photos.slice(),items:{...q.items},note:'',stage:q.stage,scope:q.scope};
+   if(q.fin){confirmBox={pid:p.id,quick:true,d};render();break}
+   delete QD[p.id];commitEntry(d,false);break}
   case 'saveentry':{
    const d=modal.d;
    if(!d.stage){toast('Hangi aşamayı yaptığını seç');break}

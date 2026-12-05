@@ -57,7 +57,8 @@ function quickCard(p,mine){
    <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} artır">+</button></div>`}).join('')||'<div class="mut sm">Bu işe malzeme tanımlı değil.</div>'}
   <div class="qph">${q.photos.map((ph,i)=>`<div class="qt"><img data-pid="${esc(ph)}" alt="Fotoğraf ${i+1}"><button data-act="qrmph" data-id="${pid}" data-i="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}
    ${q.photos.length<4?`<label class="qadd" for="qph-${pid}">${ic('cam')} ${q.photos.length?'+':'Foto (isteğe bağlı)'}</label><input id="qph-${pid}" data-qph="${pid}" type="file" accept="image/*" capture="environment" hidden>`:''}</div>
-  <div class="qfoot"><button class="pri qsave ${any?'':'dim'}" data-act="qsave" data-id="${pid}">Kaydet</button><button class="gh" data-act="finalproj" data-id="${pid}">Boyası finallendi</button></div>
+  <button type="button" class="qfin ${q.fin?'on':''}" data-act="qfin" data-id="${pid}" role="checkbox" aria-checked="${q.fin?'true':'false'}"><span class="bx">${q.fin?'✓':''}</span><span>Boyası finallendi<small>İş tamamen bitti, listeden kalksın</small></span></button>
+  <button class="pri qsave w100 ${any||q.fin?'':'dim'}" data-act="qsave" data-id="${pid}">Kaydet</button>
   </div></div>`;
 }
 function painterView(){
@@ -198,7 +199,7 @@ function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüre
 
 function confirmView(){
  const c=confirmBox,p=projOf(c.pid);if(!p){confirmBox=null;return''}
- const miss=missingStages(p,c.fromEntry?modal?.d:null);
+ const miss=missingStages(p,c.fromEntry?modal?.d:c.quick&&c.d?c.d:null);
  return `<div class="cover" role="alertdialog" aria-label="Boyası finallendi onayı"><div class="cbox">${swatch(p.ral,56)}
  <h2 style="margin:12px 0 6px">${esc(pTitle(p))} — boyası bitti, emin misin?</h2>
  <p>Onaylarsan proje <b>bütün boyacıların listesinden kalkar</b>, bir daha kayıt girilemez. Yönetici gerekirse tekrar açabilir.</p>
