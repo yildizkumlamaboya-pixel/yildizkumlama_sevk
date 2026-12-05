@@ -44,7 +44,7 @@ function quickCard(p,mine){
  const q=qdOf(p),allow=projMats(p);
  const order=mats().filter(x=>!allow||allow.includes(x.id)).sort(matSort);
  const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
- return `<div class="card qk" id="qk-${pid}">${projThumb(p,64)}<div>
+ return `<div class="card qk" id="qk-${pid}">${projThumb(p)}<div>
   <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
   <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<today()?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kayıt</span>`:''}</div>
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}

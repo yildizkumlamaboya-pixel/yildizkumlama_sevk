@@ -169,16 +169,36 @@ label.add svg{width:52px;height:52px}
 @media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.card{grid-template-columns:62px minmax(0,1fr);gap:12px}.sw{width:62px;height:62px}
  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7.4em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.8em;margin-inline-start:-6.8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* sıkı görünüm: alt alta çok iş olunca sayfa kısa kalsın */
+h2{font-size:20px;margin:18px 0 8px}h3{font-size:16px;margin:14px 0 6px}
+.card{padding:10px 12px;margin:8px 0;gap:10px;border-radius:12px}
+.ttl{font-size:16px}
+.tag{font-size:12px;padding:2px 8px}
+.meta{gap:5px;margin-top:5px}
+.acts{margin-top:8px}.acts button{min-height:36px;padding:4px 10px;font-size:14px}
+.use{margin-top:6px;padding:4px 9px}.use .ur{font-size:14px;padding:1px 0}.use .us{margin:4px 0 1px}
+.card.qk{grid-template-columns:52px minmax(0,1fr);row-gap:6px}
+.card.qk .sw{width:52px;height:52px}
+.qdet{min-height:32px;padding:2px 9px;font-size:13px}
+.qbody .meta{margin:0}
+.qseg{gap:5px;margin:6px 0}.qseg button{min-height:40px;font-size:14px;padding:4px 2px;border-radius:9px}
+.step.qs{margin:4px 0;padding:3px 4px 3px 10px;gap:6px;grid-template-columns:minmax(0,1fr) 46px 52px 46px;border-radius:10px}
+.step.qs b{font-size:15px}.step.qs small{font-size:12px;line-height:1.2}
+.step.qs button{height:40px;font-size:22px;border-radius:9px}.step.qs .q{font-size:20px}
+.qph{margin:6px 0;gap:6px}.qt{width:44px;height:44px}
+.qadd{min-height:38px;padding:5px 10px;font-size:13px}
+.qfoot{gap:6px;margin-top:4px}.qfoot button{min-height:46px;font-size:15px}.qsave{font-size:17px}
+@media(max-width:600px){.card{grid-template-columns:54px minmax(0,1fr)}.sw{width:54px;height:54px}.card.qk{grid-template-columns:52px minmax(0,1fr)}.card.qk .sw{width:52px;height:52px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/boya/app1.js?v=5.4"></script>
-<script src="/boya/app2.js?v=5.4"></script>
-<script src="/boya/app3.js?v=5.4"></script>
-<script src="/boya/app4.js?v=5.4"></script>
-<script src="/boya/app5.js?v=5.4"></script>
+<script src="/boya/app1.js?v=5.5"></script>
+<script src="/boya/app2.js?v=5.5"></script>
+<script src="/boya/app3.js?v=5.5"></script>
+<script src="/boya/app4.js?v=5.5"></script>
+<script src="/boya/app5.js?v=5.5"></script>
 </body>
 </html>
