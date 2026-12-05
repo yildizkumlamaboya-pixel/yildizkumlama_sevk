@@ -32,7 +32,7 @@ async function exportXlsx(){
   const r2=n=>Math.round((+n||0)*100)/100;
   const sheets={
    'Projeler':[['Kod','Tarih','Proje','Müşteri','RAL','Malzemeler','Mikron (µm)','Boyacı','Boya maliyeti ₺','Durum','Finalleyen','Final tarihi','Not'],...rows('projects').sort((a,b)=>b.date.localeCompare(a.date)).map(p=>{const c=projCost(p.id);return[p.code||'',trDate(p.date),p.name,p.customer||'',p.ral,(projMats(p)||[]).map(id=>matOf(id)?.name).filter(Boolean).join(', '),+p.micron>0?+p.micron:'Yok',pn(p.painter),r2(c),p.status==='bitti'?'Finallendi':'Açık',p.finalBy?pn(p.finalBy):'',p.finalAt?trDate(ds(new Date(p.finalAt)))+' '+hm(p.finalAt):'',p.note||'']})],
-   'Kayıtlar':[['Tarih','Saat','Proje kodu','Firma','Proje','RAL','Boyacı','Aşama','Kapsam','Malzeme','Maliyet ₺','Foto sayısı','Not','Onay'],...rows('entries').sort((a,b)=>b.time-a.time).map(e=>{const p=projOf(e.projectId)||{};return[trDate(e.date),hm(e.time),p.code||'',p.customer||'',p.name||'',p.ral||'',pn(e.painterId),e.stage||'',sc[e.scope]||'',it(e),r2(entryCost(e)),(e.photos||[]).length,e.note||'',e.status==='onay'?'Onaylı':'Bekliyor']})],
+   'Kayıtlar':[['Tarih','Saat','Proje kodu','Firma','Proje','RAL','Boyacı','Aşama','Kapsam','Malzeme','Maliyet ₺','Foto sayısı','Not'],...rows('entries').sort((a,b)=>b.time-a.time).map(e=>{const p=projOf(e.projectId)||{};return[trDate(e.date),hm(e.time),p.code||'',p.customer||'',p.name||'',p.ral||'',pn(e.painterId),e.stage||'',sc[e.scope]||'',it(e),r2(entryCost(e)),(e.photos||[]).length,e.note||'']})],
    'Boyacılar':[['Ad','Kayıt sayısı','Toplam boya ₺'],...rows('painters').map(p=>{const l=rows('entries').filter(e=>e.painterId===p.id);return[p.name,l.length,r2(l.reduce((s,e)=>s+entryCost(e),0))]})],
    'Malzemeler':[['Malzeme','Birim','Birim fiyat ₺','Eldeki stok','Kritik stok','Boyacı adımı'],...mats().map(m=>[m.name,m.unit,+m.price||0,r2(stockOf(m.id)),+m.min||'',+m.step||''])],
    'Alışlar':[['Tarih','Malzeme','Miktar','Birim fiyat ₺','Tutar ₺','Tedarikçi','Tür','Not'],...rows('purchases').sort((a,b)=>b.date.localeCompare(a.date)).map(b=>{const m=matOf(b.matId);return[trDate(b.date),m?.name||'',+b.qty||0,b.kind==='sayim'?'':+b.price||0,b.kind==='sayim'?'':r2((+b.qty||0)*(+b.price||0)),b.supplier||'',b.kind==='sayim'?'Sayım':'Alış',b.note||'']})]
@@ -58,6 +58,7 @@ app.addEventListener('click',async ev=>{
   case 'pf':pFilter=b.dataset.v;render();break;
   case 'ef':eFilter=b.dataset.v;render();break;
   case 'newentry':openEntry(id);break;
+  case 'minelist':modal={kind:'mine',dirty:false};armed=null;render();break;
   case 'pview':if(projOf(id)){modal={kind:'pview',id,dirty:false};armed=null;render()}break;
   case 'adminentry':if(!rows('painters').length){toast('Önce Ayarlar\'dan boyacı ekleyin');break}openEntry(id);break;
   case 'editentry':{const e=byId('entries',id);if(e)openEntry(e.projectId,e);break}

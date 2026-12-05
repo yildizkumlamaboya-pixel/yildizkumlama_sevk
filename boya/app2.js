@@ -46,12 +46,11 @@ function quickCard(p,mine){
  const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
  return `<div class="card qk" id="qk-${pid}">${swatch(p.ral)}<div>
   <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
-  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<today()?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}${mine.length?`<span class="tag ok">✓ Bugün ${mine.length} kayıt</span>`:''}</div>
+  <div class="meta"><span class="tag k">${esc(p.ral)}</span>${micronTxt(p)?`<span class="tag y">${micronTxt(p)}</span>`:''}${pSub(p)?`<span class="tag">${esc(pSub(p))}</span>`:''}${p.date<today()?`<span class="tag">${trDate(p.date)}'den beri</span>`:''}</div>
   ${refStrip(p)}
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   </div>
   <div class="qbody">
-  <div class="meta" style="margin:0 0 2px"><span class="mut xs" style="align-self:center">Durum:</span>${stageTags(p)}</div>
   <div class="qseg">${STAGES.filter(x=>PICK_STAGES.includes(x)).map(x=>`<button data-act="qstage" data-id="${pid}" data-v="${x}" class="${q.stage===x?'on':''}">${x}</button>`).join('')}</div>
   <div class="qseg" data-s="1">${SCOPES.filter(([k])=>PICK_SCOPES.includes(k)).map(([k,n])=>`<button data-act="qscope" data-id="${pid}" data-v="${k}" class="${q.scope===k?'on':''}">${k==='tam'?'İki yüz / tamamı':'Tek yüz'}</button>`).join('')}</div>
   ${order.map(x=>{const v=+q.items[x.id]||0,k=esc(x.id);return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></div>
@@ -67,10 +66,9 @@ function painterView(){
  const me=ses.id,t=today();
  const list=rows('projects').filter(p=>(p.painter==='all'||p.painter===me)&&p.date<=t&&p.status!=='bitti').sort((a,b)=>b.date.localeCompare(a.date));
  const mineToday=rows('entries').filter(e=>e.painterId===me&&e.date===t).sort((a,b)=>b.time-a.time);
- return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><h2>İşlerin · ${trDate(t)}</h2>
+ return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><div class="row between" style="margin:12px 0 4px"><h2 style="margin:0">İşlerin · ${trDate(t)}</h2><button class="gh mineb" data-act="minelist">Gönderdiklerim${mineToday.length?` <span class="badge">${mineToday.length}</span>`:''}</button></div>
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
   return quickCard(p,mine);}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
- ${mineToday.length?`<h2>Bugün gönderdiklerin</h2>${mineToday.map(e=>entryCard(e,'painter')).join('')}`:''}
  <p class="mut sm">Aşamayı seç → tamamını mı tek yüzünü mü boyadığını seç → kaç teneke kullandığını + / − ile gir → Kaydet. Fotoğraf isteğe bağlı.</p></div>`;
 }
 
@@ -79,10 +77,10 @@ function entryCard(e,mode){
  const canEdit=mode==='admin'||(e.status!=='onay'&&e.date===today());
  return `<div class="card">${ph?`<div class="sw" data-act="zoom" data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" style="cursor:zoom-in"><img data-pid="${esc(ph)}" data-g="${esc((e.drive||{})[ph]||'')}" alt="Fotoğraf"></div>`:swatch(p.ral)}
  <div><div class="row between"><div class="ttl">${esc(p.id?pTitle(p):'Silinmiş proje')}</div>${mode==='admin'?`<span class="cost">${tl(entryCost(e))}</span>`:''}</div>
- <div class="meta"><span class="tag k">${esc(p.ral||'')}</span>${mode==='admin'?`<span class="tag">${esc(painterName(e.painterId))}</span>`:''}<span class="tag">${trDate(e.date)} ${hm(e.time)}</span>${(e.photos||[]).length>1?`<span class="tag">${e.photos.length} foto</span>`:''}${e.status==='onay'?'<span class="tag ok">Onaylı</span>':'<span class="tag y">Onay bekliyor</span>'}</div>
+ <div class="meta"><span class="tag k">${esc(p.ral||'')}</span>${mode==='admin'?`<span class="tag">${esc(painterName(e.painterId))}</span>`:''}<span class="tag">${trDate(e.date)} ${hm(e.time)}</span>${(e.photos||[]).length>1?`<span class="tag">${e.photos.length} foto</span>`:''}</div>
  ${e.stage?`<div class="meta"><span class="tag y">${esc(e.stage)}${e.scope?' · '+scopeName(e.scope):''}</span></div>`:''}
  <div style="margin-top:6px">${esc(itemsText(e.items))}</div>${e.note?`<div class="sm mut">Not: ${esc(e.note)}</div>`:''}
- <div class="acts">${mode==='admin'&&e.status!=='onay'?`<button class="blk" data-act="approve" data-id="${esc(e.id)}">Onayla</button>`:''}${canEdit?`<button class="gh" data-act="editentry" data-id="${esc(e.id)}">Düzelt</button><button class="dng" data-act="dele" data-id="${esc(e.id)}">${armed==='e'+e.id?'Silmek için tekrar dokun':'Sil'}</button>`:''}</div></div></div>`;
+ <div class="acts">${canEdit?`<button class="gh" data-act="editentry" data-id="${esc(e.id)}">Düzelt</button><button class="dng" data-act="dele" data-id="${esc(e.id)}">${armed==='e'+e.id?'Silmek için tekrar dokun':'Sil'}</button>`:''}</div></div></div>`;
 }
 
 /* ---------- MODALLAR ---------- */
@@ -172,6 +170,12 @@ function modalView(){
   <h3 style="margin:16px 0 6px">Kullanılan boya${c?` · <span class="cost">${tl(c)}</span>`:''}</h3>${useBlock(p)}
   <h3 style="margin:18px 0 6px">Kayıtlar (${en.length})</h3>${en.map(e=>entryCard(e,'admin')).join('')||'<div class="empty">Henüz kayıt yok.</div>'}`;
   foot=`<div class="fbtns"><button class="gh" data-act="editproj" data-id="${esc(p.id)}">Düzenle</button><button class="pri" data-act="adminentry" data-id="${esc(p.id)}">+ Boya kaydı ekle</button></div>`;
+ }
+ if(m.kind==='mine'){
+  const t=today(),list=rows('entries').filter(e=>e.painterId===ses.id&&e.date===t).sort((a,b)=>b.time-a.time);
+  title='Bugün gönderdiklerim';
+  body=list.map(e=>entryCard(e,'painter')).join('')||'<div class="empty">Bugün henüz kayıt göndermedin.</div>';
+  foot=`<button class="pri" data-act="close">Kapat</button>`;
  }
  if(m.kind==='painter'){
   const x=m.d;title=x.id?'Boyacının adını düzenle':'Yeni boyacı';

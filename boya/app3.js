@@ -4,7 +4,7 @@ function adminView(){
  const sub=['stok','hesap','ayar','boyaci'].includes(tab)?'daha':tab;const pc=pendingCount();
  const body={ozet:ozetTab,proje:projeTab,kayit:kayitTab,maliyet:maliyetTab,daha:dahaTab,boyaci:boyaciTab,stok:stokTab,hesap:hesapTab,ayar:ayarTab}[tab]();
  return topBar('Yönetici paneli')+(S.sample?`<div class="wrap" style="padding-bottom:0"><div class="note">Şu an <b>örnek veriler</b> görüyorsunuz. Gerçek kullanıma geçmek için Daha → Ayarlar → “Örnek verileri temizle”.</div></div>`:'')+`<div class="wrap">${body}</div>
- <nav class="bot">${MAIN.map(([k,n])=>`<button data-act="tab" data-v="${k}" class="${sub===k?'on':''}">${ic(k)}${n}${k==='kayit'&&pc?`<span class="badge">${pc}</span>`:''}</button>`).join('')}</nav>`;
+ <nav class="bot">${MAIN.map(([k,n])=>`<button data-act="tab" data-v="${k}" class="${sub===k?'on':''}">${ic(k)}${n}</button>`).join('')}</nav>`;
 }
 const periodChips=(extra='')=>`<div class="chips">${[['bugun','Bugün'],['hafta','Son 7 gün'],['ay','Bu ay'],['gecenay','Geçen ay'],['tumu','Tümü'],['ozel','Tarih seç']].map(([k,n])=>`<button data-act="period" data-v="${k}" class="${period===k?'on':''}">${n}</button>`).join('')}</div>${period==='ozel'?`<div class="grid2"><label class="f">Başlangıç<input type="date" id="cfrom" value="${esc(cFrom)}"></label><label class="f">Bitiş<input type="date" id="cto" value="${esc(cTo)}"></label></div>`:''}${extra}`;
 
@@ -17,7 +17,7 @@ function ozetTab(){
  return `${!lsGet(AKEY)&&!S.sample?`<div class="note" style="margin-top:16px"><b>Buluta bağlı değil.</b> Boyacı kayıtlarının size düşmesi için bir kez bağlanın.<br><button class="blk" data-act="quickconnect" style="margin-top:8px">Buluta bağlan</button></div>`:''}<h2>Bugün · ${trDate(t)}</h2>
  <div class="kpis"><div class="kpi big"><span class="mut sm">Bugünkü boya maliyeti</span><b>${tl(en.reduce((s,e)=>s+entryCost(e),0))}</b></div>
  <div class="kpi tap" data-act="tab" data-v="proje"><span class="mut sm">Açık proje</span><b>${open.length}</b></div>
- <div class="kpi tap" data-act="tab" data-v="kayit"><span class="mut sm">Onay bekleyen</span><b>${pc}</b></div></div>
+ <div class="kpi tap" data-act="tab" data-v="kayit"><span class="mut sm">Bugünkü kayıt</span><b>${en.length}</b></div></div>
  <button class="pri w100" data-act="newproj">+ Bugün için proje ekle</button>
  ${low.length?`<h3>Kritik stok</h3><div class="list">${low.map(m=>`<button class="li" data-act="tab" data-v="stok"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">Kalan ${QF.format(stockOf(m.id))} ${esc(m.unit)} · kritik ${QF.format(m.min)}</span></span><span class="tag red">Sipariş ver</span></button>`).join('')}</div>`:''}
  ${(()=>{const fin=rows('projects').filter(p=>p.finalAt&&ds(new Date(p.finalAt))===t);return fin.length?`<h3>Bugün finallenen işler (${fin.length})</h3><div class="list">${fin.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.finalBy==='admin'?'Yönetici':painterName(p.finalBy))} · ${hm(p.finalAt)} · ${tl(projCost(p.id))}</span></span></div>`).join('')}</div>`:''})()}
@@ -46,8 +46,8 @@ function kayitTab(){
  if(fp)en=en.filter(e=>e.projectId===eProj);else{if(eFilter==='bekliyor')en=en.filter(e=>e.status!=='onay');else en=en.filter(e=>inRange(e.date))}
  en.sort((a,b)=>b.time-a.time);
  const pc=pendingCount();
- return `<div class="row between" style="margin-top:16px"><h2 style="margin:0">Gelen kayıtlar</h2>${!fp&&eFilter==='bekliyor'&&pc?`<button class="blk" data-act="approveall">Tümünü onayla (${pc})</button>`:''}</div>
- ${fp?`<div class="row" style="margin:10px 0"><span class="tag k">${esc(fp.code||'')} ${esc(pTitle(fp))}</span><button class="gh" data-act="clearep">Filtreyi kaldır</button></div>`:`<div class="chips"><button data-act="ef" data-v="bekliyor" class="${eFilter==='bekliyor'?'on':''}">Onay bekleyen (${pc})</button><button data-act="ef" data-v="donem" class="${eFilter==='donem'?'on':''}">Döneme göre</button></div>${eFilter==='donem'?periodChips():''}`}
+ return `<div class="row between" style="margin-top:16px"><h2 style="margin:0">Gelen kayıtlar</h2></div>
+ ${fp?`<div class="row" style="margin:10px 0"><span class="tag k">${esc(fp.code||'')} ${esc(pTitle(fp))}</span><button class="gh" data-act="clearep">Filtreyi kaldır</button></div>`:periodChips()}
  ${en.map(e=>entryCard(e,'admin')).join('')||`<div class="empty">${eFilter==='bekliyor'&&!fp?'Onay bekleyen kayıt yok.':'Bu dönemde kayıt yok.'}</div>`}`;
 }
 
