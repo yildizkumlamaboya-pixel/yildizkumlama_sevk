@@ -11,6 +11,7 @@ export interface Store {
   putPhoto(name: string, bytes: Uint8Array): Promise<void>;
   getPhoto(name: string): Promise<Uint8Array | null>;
   customers?(): Promise<{ name: string; n: number }[]>;
+  aiProjeler?(req: any): Promise<any>;
 }
 export const COLS = ['projects', 'entries', 'painters', 'materials', 'purchases', 'config'];
 
@@ -48,6 +49,12 @@ export async function handle(req: any, st: Store): Promise<any> {
   if (req.a === 'customers') {
     if (who.role !== 'admin') return { ok: false, err: 'Yetki yok' };
     return { ok: true, list: st.customers ? await st.customers() : [] };
+  }
+  if (req.a === 'aiProjeler') {
+    // WhatsApp ekran görüntülerinden proje çıkarma (sadece yönetici)
+    if (who.role !== 'admin') return { ok: false, err: 'Yetki yok' };
+    if (!st.aiProjeler) return { ok: false, err: 'Yapay zekâ bu sunucuda kurulu değil' };
+    return st.aiProjeler(req);
   }
   return { ok: false, err: 'Bilinmeyen istek' };
 

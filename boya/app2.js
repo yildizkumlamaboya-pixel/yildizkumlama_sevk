@@ -184,6 +184,7 @@ function modalView(){
 <button hidden></button></form>`;
   foot=`<button class="pri" data-act="submitpa">Kaydet</button>`;
  }
+ if(m.kind==='wa'){const v=waView();title=v.title;body=v.body;foot=v.foot}
  return `<div class="modal" role="dialog" aria-label="${esc(title)}"><div class="mbar"><button data-act="close">← Geri</button><b>${esc(title)}</b></div>
  ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
  <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;
