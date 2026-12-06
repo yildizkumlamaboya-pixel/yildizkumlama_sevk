@@ -70,7 +70,7 @@ function quickCard(p,mine){
   </div>
   <div class="qbody">
   <div class="qseg" data-s="1">${SCOPES.filter(([k])=>PICK_SCOPES.includes(k)).map(([k,n])=>`<button data-act="qscope" data-id="${pid}" data-v="${k}" class="${q.scope===k?'on':''}">${k==='tam'?'İki yüz / tamamı':'Tek yüz'}</button>`).join('')}</div>
-  ${QROWS.map(([k,n])=>{const m=rowMat(p,k);if(!m)return '';const v=+q.items[k]||0,pn=m.name.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')?'':m.name;return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${n}</b><small>${esc(pn?pn+' · ':'')}${esc(m.unit)}</small></div>
+  ${QROWS.map(([k,n])=>{const m=rowMat(p,k);if(!m)return '';const v=+q.items[k]||0,pn=m.name.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')?'':m.name;return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${n}</b><small>${esc(m.unit)}</small></div>
    <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${n} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${n} artır">+</button></div>`}).join('')}
   <div class="qph">${q.photos.map((ph,i)=>`<div class="qt"><img data-pid="${esc(ph)}" alt="Fotoğraf ${i+1}"><button data-act="qrmph" data-id="${pid}" data-i="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}
    ${q.photos.length<4?`<label class="qadd" for="qph-${pid}">${ic('cam')} ${q.photos.length?'+':'Foto (isteğe bağlı)'}</label><input id="qph-${pid}" data-qph="${pid}" type="file" accept="image/*" capture="environment" hidden>`:''}</div>
