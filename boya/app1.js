@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='6.1';
+const VERSION='6.3';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];

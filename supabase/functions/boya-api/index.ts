@@ -113,7 +113,7 @@ Sadece JSON döndür: {"projeler":[{"gorsel":0,"saat":"","tarih":"","firma":"","
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method === 'GET') return json({ ok: true, app: 'Boya Maliyet', ver: '1.4' });
+  if (req.method === 'GET') return json({ ok: true, app: 'Boya Maliyet', ver: '1.5' });
   let body: unknown;
   try { body = JSON.parse(await req.text()); } catch { return json({ ok: false, err: 'Geçersiz istek' }); }
   try { return json(await handle(body, store)); }

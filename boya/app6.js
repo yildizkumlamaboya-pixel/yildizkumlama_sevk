@@ -69,7 +69,8 @@ async function waSave(){
    const refs=[];for(const c of it.crops.slice(0,4)){const pid=uid();await Photos.put(pid,c);refs.push(pid)}
    const type=it.tip||'';
    const p={id:uid(),code:nextCode(),date:it.tarih||today(),name:it.boya,customer:it.firma,ral:it.renk||'',type,painter:d.painter||'all',
-    micron:it.mikron||0,note:it.not,status:'acik',mats:suggestMats(type||'Epoksi'),refs,drive:{},src:'whatsapp'};
+    micron:it.mikron||0,note:it.not,status:'acik',refs,drive:{},src:'whatsapp'};
+   {const sd=sysDefault();p.sys={'Astar':sd.sysA,'Ara kat':sd.sysB,'Son kat':sd.sysC};p.mats=[...new Set([sd.sysA,sd.sysC,...mats().filter(m=>matRank(m)>=3).map(m=>m.id)].filter(Boolean))]}
    put('projects',p);n++;
   }
  }catch(e){toast('Kaydedilemedi: '+(e.message||e))}

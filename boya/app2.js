@@ -39,15 +39,28 @@ function matRank(m){const n=((m.name||'')+' '+(m.id||'')).toLocaleLowerCase('tr'
 const SYS=[['Astar','sysA'],['Ara kat','sysB'],['Son kat','sysC']],STG_RANK={'Astar':0,'Ara kat':1,'Son kat':2};
 /* kat için seçilebilecek boyalar: o kata uygun olanlar önce, tiner/ek malzemeler hariç */
 function paintMats(stage){const r=STG_RANK[stage];return mats().filter(x=>matRank(x)<=2).sort((a,b)=>(matRank(a)===r?0:1)-(matRank(b)===r?0:1)||matSort(a,b))}
+function sysDefault(){return{sysA:(mats().find(m=>matRank(m)===0)||{}).id||'',sysB:'',sysC:(mats().find(m=>matRank(m)===2)||{}).id||''}}
 function sysInit(p){const o={},ms=(p.mats||[]).map(matOf).filter(Boolean),sys=p.sys||null;
  SYS.forEach(([k,f])=>{o[f]=sys?(sys[k]&&matOf(sys[k])?sys[k]:''):((ms.find(m=>matRank(m)===STG_RANK[k])||{}).id||'')});return o}
 const matSort=(a,b)=>matRank(a)-matRank(b)||mats().indexOf(a)-mats().indexOf(b);
 /* boyacı: detaya girmeden hızlı kayıt */
 const QD={};
 function qdOf(p){return QD[p.id]=QD[p.id]||{stage:defaultStage(p),scope:'',items:{},photos:[]}}
+/* hızlı kayıt satırları: her işte Astar, Ara kat, Son kat, Tiner */
+const QROWS=[['A','Astar'],['B','Ara kat'],['C','Son kat'],['T','Tiner']];
+function rowMat(p,k){const sys=p.sys||{},pm=(p.mats||[]).map(matOf).filter(Boolean),all=mats();
+ const byR=(r,l)=>l.find(m=>matRank(m)===r);
+ if(k==='A')return matOf(sys['Astar'])||byR(0,pm)||byR(0,all)||null;
+ if(k==='C')return matOf(sys['Son kat'])||byR(2,pm)||byR(2,all)||null;
+ if(k==='B')return matOf(sys['Ara kat'])||byR(1,pm)||byR(1,all)||rowMat(p,'A');
+ return byR(4,pm)||byR(4,all)||null}
+function quickEntries(p,q){const base={projectId:p.id,painterId:ses.role==='painter'?ses.id:(p.painter!=='all'?p.painter:rows('painters')[0]?.id),note:'',scope:q.scope};
+ const out=[];[['A','Astar'],['B','Ara kat'],['C','Son kat']].forEach(([k,st])=>{const v=+q.items[k]||0,m=rowMat(p,k);if(v>0&&m)out.push({...base,stage:st,items:{[m.id]:v},photos:[]})});
+ const t=+q.items.T||0,tm=rowMat(p,'T');
+ if(t>0&&tm){if(out.length)out[0].items[tm.id]=(out[0].items[tm.id]||0)+t;else out.push({...base,stage:defaultStage(p),items:{[tm.id]:t},photos:[]})}
+ if(out.length)out[0].photos=q.photos.slice();return out}
 function quickCard(p,mine){
- const q=qdOf(p),allow=projMats(p);
- const order=mats().filter(x=>!allow||allow.includes(x.id)).sort(matSort);
+ const q=qdOf(p);
  const any=Object.values(q.items).some(v=>+v>0),pid=esc(p.id);
  return `<div class="card qk" id="qk-${pid}">${swatch(p.ral)}<div>
   <div class="row between"><div class="ttl">${esc(pTitle(p))}</div><button class="gh sm qdet" data-act="newentry" data-id="${pid}">Detay ›</button></div>
@@ -56,10 +69,9 @@ function quickCard(p,mine){
   ${p.note?`<div class="sm" style="margin-top:6px">${esc(p.note)}</div>`:''}
   </div>
   <div class="qbody">
-  <div class="qseg">${STAGES.filter(x=>PICK_STAGES.includes(x)).map(x=>`<button data-act="qstage" data-id="${pid}" data-v="${x}" class="${q.stage===x?'on':''}">${x}</button>`).join('')}</div>
   <div class="qseg" data-s="1">${SCOPES.filter(([k])=>PICK_SCOPES.includes(k)).map(([k,n])=>`<button data-act="qscope" data-id="${pid}" data-v="${k}" class="${q.scope===k?'on':''}">${k==='tam'?'İki yüz / tamamı':'Tek yüz'}</button>`).join('')}</div>
-  ${order.map(x=>{const v=+q.items[x.id]||0,k=esc(x.id);return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></div>
-   <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${esc(x.name)} artır">+</button></div>`}).join('')||'<div class="mut sm">Bu işe malzeme tanımlı değil.</div>'}
+  ${QROWS.map(([k,n])=>{const m=rowMat(p,k);if(!m)return '';const v=+q.items[k]||0,pn=m.name.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')?'':m.name;return `<div class="step qs ${v?'has':''}" id="qst-${pid}-${k}"><div><b>${n}</b><small>${esc(pn?pn+' · ':'')}${esc(m.unit)}</small></div>
+   <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${n} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${n} artır">+</button></div>`}).join('')}
   <div class="qph">${q.photos.map((ph,i)=>`<div class="qt"><img data-pid="${esc(ph)}" alt="Fotoğraf ${i+1}"><button data-act="qrmph" data-id="${pid}" data-i="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}
    ${q.photos.length<4?`<label class="qadd" for="qph-${pid}">${ic('cam')} ${q.photos.length?'+':'Foto (isteğe bağlı)'}</label><input id="qph-${pid}" data-qph="${pid}" type="file" accept="image/*" capture="environment" hidden>`:''}</div>
   <button type="button" class="qfin ${q.fin?'on':''}" data-act="qfin" data-id="${pid}" role="checkbox" aria-checked="${q.fin?'true':'false'}"><span class="bx">${q.fin?'✓':''}</span><span>Boyası finallendi<small>İş tamamen bitti, listeden kalksın</small></span></button>
@@ -75,7 +87,7 @@ function painterView(){
  return topBar('Merhaba, '+painterName(me),'',!isPainterDevice())+`<div class="wrap"><div class="row between" style="margin:12px 0 4px"><h2 style="margin:0">İşlerin · ${trDate(t)}</h2><button class="gh mineb" data-act="minelist">Gönderdiklerim${mineToday.length?` <span class="badge">${mineToday.length}</span>`:''}</button></div>
  ${list.map(p=>{const mine=entriesOf(p.id).filter(e=>e.painterId===me&&e.date===t);
   return quickCard(p,mine);}).join('')||'<div class="empty">Sana atanmış açık iş yok.<br>Yönetici proje girince burada görünecek.</div>'}
- <p class="mut sm">Aşamayı seç → tamamını mı tek yüzünü mü boyadığını seç → kaç teneke kullandığını + / − ile gir → Kaydet. Fotoğraf isteğe bağlı.</p></div>`;
+ <p class="mut sm">İki yüz mü tek yüz mü boyadığını seç → astar, ara kat, son kat ve tinerden kaç teneke kullandığını + / − ile gir → Kaydet. Fotoğraf isteğe bağlı.</p></div>`;
 }
 
 function entryCard(e,mode){
@@ -190,6 +202,7 @@ function modalView(){
 <button hidden></button></form>`;
   foot=`<button class="pri" data-act="submitpa">Kaydet</button>`;
  }
+ if(m.kind==='wa'){const v=waView();title=v.title;body=v.body;foot=v.foot}
  return `<div class="modal" role="dialog" aria-label="${esc(title)}"><div class="mbar"><button data-act="close">← Geri</button><b>${esc(title)}</b></div>
  ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
  <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;
@@ -214,7 +227,7 @@ function rel(type,stage,k){const paint=type==='Epoksi'?'epoksi':type==='Poliüre
 
 function confirmView(){
  const c=confirmBox,p=projOf(c.pid);if(!p){confirmBox=null;return''}
- const miss=missingStages(p,c.fromEntry?modal?.d:c.quick&&c.d?c.d:null);
+ const miss=missingStages(p,c.fromEntry?modal?.d:c.quick&&c.ds?c.ds[c.ds.length-1]:null);
  return `<div class="cover" role="alertdialog" aria-label="Boyası finallendi onayı"><div class="cbox">${swatch(p.ral,56)}
  <h2 style="margin:12px 0 6px">${esc(pTitle(p))} — boyası bitti, emin misin?</h2>
  <p>Onaylarsan proje <b>bütün boyacıların listesinden kalkar</b>, bir daha kayıt girilemez. Yönetici gerekirse tekrar açabilir.</p>
