@@ -4,7 +4,7 @@ const CONFIG={api:'https://enrjmcrzjbqxsknnxvkx.supabase.co/functions/v1/boya-ap
 const APIKEY='ykb-bm-api',AKEY='ykb-bm-akey',TOKKEY='ykb-bm-tok',SHEETKEY='ykb-bm-sheet';
 
 /* ================= sabitler ================= */
-const VERSION='6.0';
+const VERSION='6.1';
 const KEY='ykb-bm-v2', MEKEY='ykb-bm-me', ADMKEY='ykb-bm-adm';
 const COLS=['config','materials','painters','projects','entries','purchases'];
 const TYPES=['Epoksi','Poliüretan','Astar + son kat','Antipas','Yaş boya'];
@@ -147,7 +147,7 @@ const Markup=(()=>{
 /* ================= veri ================= */
 function seedMaterials(){return[
  ['astar','Astar','teneke',0.5,1850,4],['sonkat','Son kat','teneke',0.5,2400,4],['epoksi','Epoksi','teneke',0.5,3200,4],['pu','Poliüretan','teneke',0.5,3600,3],
- ['antipas','Antipas','teneke',0.5,2100,2],['tiner','Tiner','teneke',0.5,750,6],['sert','Sertleştirici','kutu',0.5,900,4]].map(([id,name,unit,step,price,min],i)=>({id,name,unit,step,price,min,order:i,updatedAt:1}))}
+ ['antipas','Antipas','teneke',0.5,2100,2],['tiner','Tiner','teneke',0.5,750,6]].map(([id,name,unit,step,price,min],i)=>({id,name,unit,step,price,min,order:i,updatedAt:1}))}
 function emptyState(withMats=true){return{v:2,config:[{id:'main',adminPin:'1234',company:'Yıldız Kumlama Boya',next:1,updatedAt:1}],materials:withMats?seedMaterials():[],painters:[],projects:[],entries:[],purchases:[],dirty:{},lastPull:0,sample:false}}
 function sampleState(){
  const s=emptyState();s.sample=true;const now=Date.now();
@@ -160,11 +160,11 @@ function sampleState(){
   P('p5',ago(3),'Forklift ataşmanları','Hipermak','RAL 1023','Poliüretan','all',30,9000,'','bitti','BM-005')];
  const pr=Object.fromEntries(s.materials.map(m=>[m.id,m.price]));
  const E=(id,pj,pa,d,h,items,note,status,stage,scope)=>({id,projectId:pj,painterId:pa,date:d,time:now-h*3600e3,photos:[],items,prices:pr,note,status,stage,scope,updatedAt:1});
- s.entries=[E('e1','p1','b1',today(),2,{astar:2,tiner:1},'','bekliyor','Astar','tam'),E('e1b','p1','b2',today(),1,{epoksi:2,tiner:0.5,sert:1},'Ön yüz bitti','bekliyor','Son kat','tek'),
-  E('e2','p4','b1',ago(1),26,{astar:2,tiner:1},'','onay','Astar','tam'),E('e2b','p4','b1',ago(1),25,{epoksi:2,tiner:0.5,sert:1},'Rüzgar vardı, fire fazla','onay','Son kat','tam'),
+ s.entries=[E('e1','p1','b1',today(),2,{astar:2,tiner:1},'','bekliyor','Astar','tam'),E('e1b','p1','b2',today(),1,{epoksi:2,tiner:0.5},'Ön yüz bitti','bekliyor','Son kat','tek'),
+  E('e2','p4','b1',ago(1),26,{astar:2,tiner:1},'','onay','Astar','tam'),E('e2b','p4','b1',ago(1),25,{epoksi:2,tiner:0.5},'Rüzgar vardı, fire fazla','onay','Son kat','tam'),
   E('e3','p5','b3',ago(3),74,{astar:1,tiner:0.5},'','onay','Astar','tam'),E('e4','p5','b4',ago(3),73,{pu:1.5,tiner:0.5},'','onay','Son kat','tam')];
  s.purchases=[{id:'a1',date:ago(10),matId:'epoksi',qty:12,price:3200,supplier:'Delta Boya',kind:'alis',note:'',updatedAt:1},{id:'a2',date:ago(10),matId:'astar',qty:10,price:1850,supplier:'Delta Boya',kind:'alis',note:'',updatedAt:1},
-  {id:'a3',date:ago(9),matId:'tiner',qty:12,price:750,supplier:'Minimar',kind:'alis',note:'',updatedAt:1},{id:'a4',date:ago(9),matId:'pu',qty:4,price:3600,supplier:'Minimar',kind:'alis',note:'',updatedAt:1},{id:'a5',date:ago(9),matId:'sert',qty:6,price:900,supplier:'Minimar',kind:'alis',note:'',updatedAt:1}];
+  {id:'a3',date:ago(9),matId:'tiner',qty:12,price:750,supplier:'Minimar',kind:'alis',note:'',updatedAt:1},{id:'a4',date:ago(9),matId:'pu',qty:4,price:3600,supplier:'Minimar',kind:'alis',note:'',updatedAt:1}];
  s.config[0].next=6;return s;
 }
 const apiUrl=()=>lsGet(APIKEY)||CONFIG.api||'';
