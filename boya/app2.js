@@ -36,6 +36,11 @@ function loginView(){
 function matRank(m){const n=((m.name||'')+' '+(m.id||'')).toLocaleLowerCase('tr');
  if(/tiner|thinner|inceltici/.test(n))return 4;if(/astar|antipas|primer/.test(n))return 0;if(/ara ?kat/.test(n))return 1;
  if(/son ?kat|epoksi|poli[üu]retan|\bpu\b|boya|vernik/.test(n))return 2;return 3}
+const SYS=[['Astar','sysA'],['Ara kat','sysB'],['Son kat','sysC']],STG_RANK={'Astar':0,'Ara kat':1,'Son kat':2};
+/* kat için seçilebilecek boyalar: o kata uygun olanlar önce, tiner/ek malzemeler hariç */
+function paintMats(stage){const r=STG_RANK[stage];return mats().filter(x=>matRank(x)<=2).sort((a,b)=>(matRank(a)===r?0:1)-(matRank(b)===r?0:1)||matSort(a,b))}
+function sysInit(p){const o={},ms=(p.mats||[]).map(matOf).filter(Boolean),sys=p.sys||null;
+ SYS.forEach(([k,f])=>{o[f]=sys?(sys[k]&&matOf(sys[k])?sys[k]:''):((ms.find(m=>matRank(m)===STG_RANK[k])||{}).id||'')});return o}
 const matSort=(a,b)=>matRank(a)-matRank(b)||mats().indexOf(a)-mats().indexOf(b);
 /* boyacı: detaya girmeden hızlı kayıt */
 const QD={};
@@ -124,9 +129,10 @@ function modalView(){
   ${p.micronSel==='diger'?`<label class="f">Mikron değeri<input name="micronVal" inputmode="numeric" value="${esc(p.micronVal||'')}" placeholder="ör. 180"></label>`:''}
   <label class="f">Durum<select name="status"><option value="acik" ${p.status!=='bitti'?'selected':''}>Açık</option><option value="bitti" ${p.status==='bitti'?'selected':''}>Bitti</option></select></label></div>
   <label class="f">Boyacıya not<input name="note" value="${esc(p.note)}"></label>
-  <h3>Kullanılacak malzemeler</h3><p class="mut sm" style="margin:0">Boyacı sadece seçtiklerinizi görür ve onlardan girer.</p>
-  <div class="chips">${mats().map(x=>`<button type="button" data-act="pmat" data-k="${esc(x.id)}" class="${(p.mats||[]).includes(x.id)?'on':''}">${(p.mats||[]).includes(x.id)?'✓ ':''}${esc(x.name)}</button>`).join('')}</div>
-  ${(p.mats||[]).length?'':'<p class="xs" style="color:var(--red);margin:0">Hiçbiri seçilmezse boyacı tüm malzemeleri görür.</p>'}
+  <h3>Boya sistemi</h3><p class="mut sm" style="margin:0 0 6px">Her kat için kullanılacak boyayı seç. Kullanılmayan kata "Yok" de. Boyacı sadece bunları görür.</p>
+  ${SYS.map(([k,f])=>`<label class="f sysrow"><span>${k}</span><select name="${f}"><option value="">— Yok —</option>${paintMats(k).map(x=>`<option value="${esc(x.id)}" ${p[f]===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`).join('')}
+  <h3>Ek malzemeler</h3>
+  <div class="chips">${mats().filter(x=>matRank(x)>=3).map(x=>`<button type="button" data-act="pmat" data-k="${esc(x.id)}" class="${(p.mats||[]).includes(x.id)?'on':''}">${(p.mats||[]).includes(x.id)?'✓ ':''}${esc(x.name)}</button>`).join('')||'<span class="mut sm">Tiner gibi ek malzeme tanımlı değil.</span>'}</div>
   <h3>Boyanacak parçanın fotoğrafı ${(p.refs||[]).length?`(${p.refs.length}/4)`:''}</h3>
   <div class="photos">${(p.refs||[]).map((pid,i)=>`<div class="ph"><img data-pid="${esc(pid)}" data-g="${esc((p.drive||{})[pid]||'')}" alt="Parça fotoğrafı ${i+1}"><button type="button" data-act="rmref" data-i="${i}">Kaldır</button><button type="button" class="mkb" data-act="markph" data-l="refs" data-i="${i}">✎ İşaretle</button></div>`).join('')}
   ${(p.refs||[]).length<4?`<label class="add ${(p.refs||[]).length?'':'big'}" for="pph" tabindex="0" style="${(p.refs||[]).length?'':'min-height:150px'}">${ic('cam')}${(p.refs||[]).length?'Bir foto daha':'Parça fotoğrafı ekle (çek veya galeriden seç)'}</label>`:''}</div>
@@ -184,7 +190,6 @@ function modalView(){
 <button hidden></button></form>`;
   foot=`<button class="pri" data-act="submitpa">Kaydet</button>`;
  }
- if(m.kind==='wa'){const v=waView();title=v.title;body=v.body;foot=v.foot}
  return `<div class="modal" role="dialog" aria-label="${esc(title)}"><div class="mbar"><button data-act="close">← Geri</button><b>${esc(title)}</b></div>
  ${armed==='close'?`<div class="warnbar">Kaydetme basılmadı!<span style="flex:1"></span><button data-act="forceclose" class="gh">Kaydetmeden çık</button><button data-act="unarm">Geri dön</button></div>`:''}
  <div class="wrap">${body}</div><div class="foot">${foot}</div></div>`;

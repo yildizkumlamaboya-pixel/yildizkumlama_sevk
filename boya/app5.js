@@ -99,10 +99,10 @@ app.addEventListener('click',async ev=>{
   case 'approve':{const e=byId('entries',id);if(e){e.status='onay';put('entries',e);render();toast('Onaylandı')}break}
   case 'approveall':{rows('entries').filter(e=>e.status!=='onay').forEach(e=>{e.status='onay';put('entries',e)});render();toast('Tümü onaylandı');break}
   case 'dele':if(armed==='e'+id){del('entries',id);armed=null;toast('Kayıt silindi')}else armed='e'+id;render();break;
-  case 'newproj':Sync.customers();modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'',painter:'all',micron:0,micronSel:'yok',micronVal:'',note:'',status:'acik',mats:suggestMats('Epoksi'),refs:[],drive:{}},dirty:false};render();break;
+  case 'newproj':Sync.customers();modal={kind:'project',d:{date:today(),name:'',customer:'',ral:'',type:'',painter:'all',micron:0,micronSel:'yok',micronVal:'',note:'',status:'acik',mats:mats().filter(m=>matRank(m)>=3).map(m=>m.id),refs:[],drive:{},sysA:(mats().find(m=>matRank(m)===0)||{}).id||'',sysB:'',sysC:(mats().find(m=>matRank(m)===2)||{}).id||''},dirty:false};render();break;
   case 'pmat':{const d=modal.d,k=b.dataset.k;d.mats=(d.mats||[]).slice();const i=d.mats.indexOf(k);if(i<0)d.mats.push(k);else d.mats.splice(i,1);d.matsTouched=true;modal.dirty=true;render();break}
   case 'rmref':{const d=modal.d;d.refs=(d.refs||[]).slice();d.refs.splice(+b.dataset.i,1);modal.dirty=true;render();break}
-  case 'editproj':{const p=projOf(id);if(p){Sync.customers();const mc=+p.micron||0;modal={kind:'project',d:{...p,mats:(p.mats||[]).slice(),refs:(p.refs||[]).slice(),drive:{...(p.drive||{})},matsTouched:true,micronSel:!mc?'yok':MICRONS.includes(mc)?String(mc):'diger',micronVal:mc&&!MICRONS.includes(mc)?String(mc):''},dirty:false};render()}break}
+  case 'editproj':{const p=projOf(id);if(p){Sync.customers();const mc=+p.micron||0;modal={kind:'project',d:{...p,...sysInit(p),mats:(p.mats||[]).filter(k=>{const m=matOf(k);return m&&matRank(m)>=3}),refs:(p.refs||[]).slice(),drive:{...(p.drive||{})},matsTouched:true,micronSel:!mc?'yok':MICRONS.includes(mc)?String(mc):'diger',micronVal:mc&&!MICRONS.includes(mc)?String(mc):''},dirty:false};render()}break}
   case 'submitpf':$('#pf').requestSubmit();break;
   case 'submitbuy':$('#buyf').requestSubmit();break;
   case 'submitmat':$('#matf').requestSubmit();break;
@@ -147,7 +147,7 @@ app.addEventListener('submit',async ev=>{
  if(f.id==='pf'){
   const old=modal.d;if(!v.ral.trim()){toast('Renk kodu girin');return}
   const refs=(old.refs||[]).slice(),drive=Object.fromEntries(Object.entries(old.drive||{}).filter(([k])=>refs.includes(k)));
-  const p={...old,id:old.id||uid(),code:old.code||nextCode(),date:v.date||today(),name:v.name.trim(),customer:v.customer.trim(),ral:normRal(v.ral),type:old.type||'',painter:v.painter,micron:v.micronSel==='yok'?0:v.micronSel==='diger'?Math.max(0,Math.round(num(v.micronVal))):+v.micronSel,note:v.note.trim(),status:v.status,mats:(old.mats||[]).filter(k=>matOf(k)),refs,drive};['matsTouched','micronSel','micronVal'].forEach(k=>delete p[k]);
+  const p={...old,id:old.id||uid(),code:old.code||nextCode(),date:v.date||today(),name:v.name.trim(),customer:v.customer.trim(),ral:normRal(v.ral),type:old.type||'',painter:v.painter,micron:v.micronSel==='yok'?0:v.micronSel==='diger'?Math.max(0,Math.round(num(v.micronVal))):+v.micronSel,note:v.note.trim(),status:v.status,sys:{'Astar':v.sysA||'','Ara kat':v.sysB||'','Son kat':v.sysC||''},mats:[...new Set([v.sysA,v.sysB,v.sysC,...(old.mats||[]).filter(k=>{const m=matOf(k);return m&&matRank(m)>=3})].filter(k=>k&&matOf(k)))],refs,drive};['matsTouched','micronSel','micronVal','sysA','sysB','sysC'].forEach(k=>delete p[k]);
   if(v.micronSel==='diger'&&!(p.micron>0)){toast('Mikron değerini girin');return}
   put('projects',p);modal=null;render();toast(old.id?'Proje güncellendi':'Proje eklendi: '+p.code);
  }

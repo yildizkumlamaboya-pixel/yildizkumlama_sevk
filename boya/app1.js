@@ -279,12 +279,19 @@ function stageState(pid,draft){const o={};const add=e=>{if(!e.stage)return;const
 /* iş başı kullanım özeti: toplam malzeme + aşama başına kaç yüz boyandı */
 function projItems(pid){const o={};entriesOf(pid).forEach(e=>Object.keys(e.items||{}).forEach(k=>{const q=+e.items[k]||0;if(q>0)o[k]=(o[k]||0)+q}));return o}
 const sideTxt=x=>!x?'':x.tam||x.tek>=2?'iki yüz':x.tek===1?'tek yüz':'kısmi';
+const stageKey=s=>s==='Antipas'?'Astar':STG_RANK[s]!=null?s:'Son kat';
+const qtyTxt=o=>{const ks=Object.keys(o).filter(u=>o[u]>0);return ks.length?ks.map(u=>`${QF.format(o[u])} ${esc(u)}`).join(' + '):''};
+/* standart kullanım tablosu: Astar / Ara kat / Son kat + Tiner (ve varsa diğerleri) */
 function useBlock(p){
- const it=projItems(p.id),ks=Object.keys(it).sort((a,b)=>{const x=matOf(a),y=matOf(b);return x&&y?matSort(x,y):0});
- const st=stageState(p.id),sk=Object.keys(st).sort((a,b)=>STAGES.indexOf(a)-STAGES.indexOf(b));
- if(!ks.length&&!sk.length)return `<div class="use none">Henüz boya girilmedi</div>`;
- return `<div class="use">${ks.map(k=>{const m=matOf(k);return `<div class="ur"><span>${esc(m?.name||'?')}</span><b>${QF.format(it[k])} ${esc(m?.unit||'')}</b></div>`}).join('')}
- ${sk.length?`<div class="us">${sk.map(k=>`<span class="tag ${st[k].done?'ok':'y'}">${esc(k)}: ${sideTxt(st[k])}</span>`).join('')}</div>`:''}</div>`;
+ const en=entriesOf(p.id),st=stageState(p.id),row={},tin={},oth={};
+ SYS.forEach(([k])=>row[k]={});
+ en.forEach(e=>Object.keys(e.items||{}).forEach(id=>{const q=+e.items[id]||0;if(!(q>0))return;const m=matOf(id),u=m?.unit||'';const r=m?matRank(m):2;
+  if(r===4)tin[u]=(tin[u]||0)+q;else if(r===3){const n=m?.name||'?';oth[n]=oth[n]||{};oth[n][u]=(oth[n][u]||0)+q}else{const k=stageKey(e.stage);(row[k]=row[k]||{})[u]=(row[k][u]||0)+q}}));
+ const sys=p.sys||{};
+ return `<div class="use tbl">${SYS.map(([k])=>{const q=qtyTxt(row[k]),sd=sideTxt(st[k]),pn=sys[k]&&matOf(sys[k])?matOf(sys[k]).name:'';const off=p.sys&&!sys[k]&&!q;
+  return `<div class="ur ${q?'':'z'} ${off?'off':''}"><span class="sk">${k}${pn&&pn.toLocaleLowerCase('tr')!==k.toLocaleLowerCase('tr')?`<small>${esc(pn)}</small>`:''}</span><b>${q||(off?'yok':'—')}</b><i>${sd?`<span class="tag ${st[k]?.done?'ok':'y'}">${sd}</span>`:''}</i></div>`}).join('')}
+ <div class="ur ${qtyTxt(tin)?'':'z'}"><span class="sk">Tiner</span><b>${qtyTxt(tin)||'—'}</b><i></i></div>
+ ${Object.keys(oth).map(n=>`<div class="ur"><span class="sk">${esc(n)}</span><b>${qtyTxt(oth[n])}</b><i></i></div>`).join('')}</div>`;
 }
 function jobCard(p,opt){const en=entriesOf(p.id),c=en.reduce((s,e)=>s+entryCost(e),0),t=today();
  const noToday=opt&&opt.today&&p.status!=='bitti'&&!en.some(e=>e.date===t);

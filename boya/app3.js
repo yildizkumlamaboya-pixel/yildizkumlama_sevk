@@ -19,7 +19,6 @@ function ozetTab(){
  <div class="kpi tap" data-act="tab" data-v="proje"><span class="mut sm">Açık proje</span><b>${open.length}</b></div>
  <div class="kpi tap" data-act="tab" data-v="kayit"><span class="mut sm">Bugünkü kayıt</span><b>${en.length}</b></div></div>
  <button class="pri w100" data-act="newproj">+ Bugün için proje ekle</button>
- <button class="gh w100" data-act="waopen" style="margin-top:8px">WhatsApp ekran görüntüsünden proje ekle</button>
  ${low.length?`<h3>Kritik stok</h3><div class="list">${low.map(m=>`<button class="li" data-act="tab" data-v="stok"><span class="g"><b>${esc(m.name)}</b><br><span class="sm mut">Kalan ${QF.format(stockOf(m.id))} ${esc(m.unit)} · kritik ${QF.format(m.min)}</span></span><span class="tag red">Sipariş ver</span></button>`).join('')}</div>`:''}
  ${(()=>{const fin=rows('projects').filter(p=>p.finalAt&&ds(new Date(p.finalAt))===t);return fin.length?`<h3>Bugün finallenen işler (${fin.length})</h3><div class="list">${fin.map(p=>`<div class="li">${swatch(p.ral,40)}<span class="g"><b>${esc(pTitle(p))}</b><br><span class="sm mut">${esc(p.finalBy==='admin'?'Yönetici':painterName(p.finalBy))} · ${hm(p.finalAt)} · ${tl(projCost(p.id))}</span></span></div>`).join('')}</div>`:''})()}
  ${(()=>{const wk=ds(new Date(Date.now()-7*864e5));const done=rows('projects').filter(p=>p.status==='bitti'&&(p.finalAt?ds(new Date(p.finalAt)):p.date)>=wk&&!(p.finalAt&&ds(new Date(p.finalAt))===t));const all=rows('projects').filter(p=>p.status!=='bitti').sort((a,b)=>b.date.localeCompare(a.date)||(b.code||'').localeCompare(a.code||''));
@@ -32,7 +31,7 @@ function projeTab(){
  let list=rows('projects').filter(p=>pFilter==='tumu'||(pFilter==='bitti'?p.status==='bitti':p.status!=='bitti'));
  if(q)list=list.filter(p=>[p.name,p.customer,p.ral,p.code,p.type].join(' ').toLocaleLowerCase('tr').includes(q));
  list.sort((a,b)=>b.date.localeCompare(a.date)||(b.code||'').localeCompare(a.code||''));
- return `<div class="row between" style="margin-top:16px"><h2 style="margin:0">Projeler</h2><div class="row" style="gap:8px"><button class="gh" data-act="waopen">WhatsApp'tan ekle</button><button class="pri" data-act="newproj">+ Yeni proje</button></div></div>
+ return `<div class="row between" style="margin-top:16px"><h2 style="margin:0">Projeler</h2><button class="pri" data-act="newproj">+ Yeni proje</button></div>
  <div class="chips">${[['acik','Açık'],['bitti','Biten'],['tumu','Tümü']].map(([k,n])=>`<button data-act="pf" data-v="${k}" class="${pFilter===k?'on':''}">${n}</button>`).join('')}</div>
  <input id="psearch" type="search" placeholder="Ara: proje, müşteri, RAL, kod…" value="${esc(pSearch)}" aria-label="Proje ara">
  <div id="plist">${projList(list)}</div>`;
