@@ -74,8 +74,8 @@ function quickCard(p,mine){
    <button data-act="qdec" data-id="${pid}" data-k="${k}" aria-label="${n} azalt">−</button><div class="q" id="qq-${pid}-${k}">${QF.format(v)}</div><button data-act="qinc" data-id="${pid}" data-k="${k}" aria-label="${n} artır">+</button></div>`}).join('')}
   <div class="qph">${q.photos.map((ph,i)=>`<div class="qt"><img data-pid="${esc(ph)}" alt="Fotoğraf ${i+1}"><button data-act="qrmph" data-id="${pid}" data-i="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}
    ${q.photos.length<4?`<label class="qadd" for="qph-${pid}">${ic('cam')} ${q.photos.length?'+':'Foto (isteğe bağlı)'}</label><input id="qph-${pid}" data-qph="${pid}" type="file" accept="image/*" capture="environment" hidden>`:''}</div>
-  <button type="button" class="qfin ${q.fin?'on':''}" data-act="qfin" data-id="${pid}" role="checkbox" aria-checked="${q.fin?'true':'false'}"><span class="bx">${q.fin?'✓':''}</span><span>Boyası finallendi<small>İş tamamen bitti, listeden kalksın</small></span></button>
-  <button class="pri qsave w100 ${any||q.fin?'':'dim'}" data-act="qsave" data-id="${pid}">Kaydet</button>
+  <div class="qfoot2"><button type="button" class="qfin ${q.fin?'on':''}" data-act="qfin" data-id="${pid}" role="checkbox" aria-checked="${q.fin?'true':'false'}" aria-label="Boyası finallendi: iş tamamen bitti, listeden kalksın"><span class="bx">${q.fin?'✓':''}</span><span>Boyası finallendi</span></button>
+  <button class="pri qsave ${any||q.fin?'':'dim'}" data-act="qsave" data-id="${pid}">Kaydet</button></div>
   </div></div>`;
 }
 function painterView(){
